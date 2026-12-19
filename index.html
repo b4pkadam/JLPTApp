@@ -1095,6 +1095,1075 @@
                 bottom: 85px;
             }
         }
+
+        /* ===== Isometric Room Collector Game ===== */
+        #vocabSortScreen.active {
+            position: fixed;
+            inset: 0;
+            z-index: 900;
+            background: radial-gradient(circle at center, #3b241d 0%, #1a110e 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .vocab-game-shell {
+            position: relative;
+            width: 100%;
+            max-width: 470px;
+            height: 100dvh;
+            height: 100vh;
+            max-height: 920px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            --room-wall: #c94e33;
+            background-color: var(--room-wall);
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+            transition: background-color 0.25s ease;
+        }
+
+        @supports (height: 100dvh) {
+            .vocab-game-shell {
+                height: 100dvh;
+            }
+        }
+
+        @media (min-width: 521px) {
+            .vocab-game-shell {
+                border-radius: 26px;
+                border: 3px solid rgba(255, 224, 198, 0.22);
+                max-height: min(920px, 96vh);
+            }
+        }
+
+        .vocab-game-shell.hide-furigana rt {
+            display: none;
+        }
+
+        .vocab-location-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(34, 21, 17, 0.62);
+            border: 1.5px solid rgba(255, 255, 255, 0.24);
+            color: #fff6ec;
+            font-size: 0.74rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.14s ease, background 0.14s ease;
+        }
+
+        .vocab-location-chip:hover {
+            background: rgba(34, 21, 17, 0.8);
+        }
+
+        .vocab-location-chip:active {
+            transform: scale(0.95);
+        }
+
+        .coin-svg {
+            width: 15px;
+            height: 15px;
+            display: inline-block;
+            vertical-align: middle;
+            flex-shrink: 0;
+        }
+
+        .coin-svg.sm {
+            width: 13px;
+            height: 13px;
+        }
+
+        .gear-svg {
+            width: 23px;
+            height: 23px;
+            display: block;
+        }
+
+        .corner-svg {
+            width: 20px;
+            height: 20px;
+            display: block;
+        }
+
+        /* Pinned Top Header Zone (stays fixed while panning the wide room below) */
+        .vocab-top-zone {
+            position: relative;
+            z-index: 20;
+            padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
+            background: linear-gradient(180deg, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0) 65%), var(--room-wall);
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+        }
+
+        .vocab-top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .vocab-top-left {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .vocab-level-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 15px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, #5a3c32 0%, #3b241d 100%);
+            border: 2.5px solid #261611;
+            box-shadow: inset 0 2px 0 rgba(255, 224, 200, 0.28), 0 3px 0 rgba(0, 0, 0, 0.32);
+            color: #fff6ec;
+            font-size: 0.95rem;
+            font-weight: 900;
+            letter-spacing: 0.2px;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+        }
+
+        .vocab-coin-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 11px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, #523426 0%, #331e16 100%);
+            border: 2.5px solid #261611;
+            box-shadow: inset 0 1.5px 0 rgba(255, 232, 160, 0.25), 0 3px 0 rgba(0, 0, 0, 0.3);
+            color: #ffe066;
+            font-size: 0.84rem;
+            font-weight: 900;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+        }
+
+        .vocab-gear-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 2.5px solid #164488;
+            background: linear-gradient(180deg, #4cb8ff 0%, #1c7fe8 55%, #1260bf 100%);
+            box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.48), 0 3px 0 #103568, 0 5px 10px rgba(0, 0, 0, 0.35);
+            color: #ffffff;
+            font-size: 1.25rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.14s ease;
+        }
+
+        .vocab-gear-btn:hover { transform: scale(1.06); }
+        .vocab-gear-btn:active { transform: scale(0.93) translateY(2px); }
+
+        /* Blue Storage Bins Row */
+        .vocab-bins-row {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            align-items: end;
+            padding-top: 12px;
+        }
+
+        .vocab-bin {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 0;
+            transition: transform 0.18s ease;
+        }
+
+        .vocab-bin.bin-bounce {
+            animation: binBounce 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .vocab-bin.bin-complete {
+            animation: binCompletePop 0.52s ease;
+        }
+
+        @keyframes binBounce {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.08) translateY(-4px); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes binCompletePop {
+            0% { transform: scale(1); }
+            35% { transform: scale(1.12) translateY(-6px); filter: brightness(1.18); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+
+        /* "Fill" golden tab button perched on top of active bin */
+        .bin-fill-tab {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 4;
+            border: 2px solid #7d4500;
+            border-radius: 10px 10px 6px 6px;
+            background: linear-gradient(180deg, #ffe26b 0%, #f5ab1d 60%, #e08d07 100%);
+            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.58), 0 2px 0 #7d4500;
+            color: #462300;
+            font-size: 0.7rem;
+            font-weight: 900;
+            padding: 2px 9px;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            cursor: pointer;
+            line-height: 1.25;
+            transition: transform 0.12s ease, filter 0.12s ease;
+        }
+
+        .bin-fill-tab:hover { transform: translateX(-50%) scale(1.06); filter: brightness(1.06); }
+        .bin-fill-tab:active { transform: translateX(-50%) scale(0.94); }
+
+        .bin-body {
+            position: relative;
+            width: 100%;
+            min-height: 78px;
+            border-radius: 12px 12px 15px 15px;
+            border: 2.5px solid rgba(255, 255, 255, 0.45);
+            background: linear-gradient(180deg, rgba(24, 124, 232, 0.62) 0%, rgba(16, 78, 168, 0.72) 100%);
+            backdrop-filter: blur(12px) saturate(135%);
+            -webkit-backdrop-filter: blur(12px) saturate(135%);
+            box-shadow:
+                inset 0 3px 0 rgba(255, 255, 255, 0.46),
+                inset 0 -5px 0 rgba(10, 32, 74, 0.28),
+                0 4px 0 rgba(12, 42, 86, 0.75),
+                0 8px 16px rgba(0, 0, 0, 0.34);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 13px 6px 5px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        /* Blurred room preview inside every container (frosted glass effect) */
+        .bin-glass-bg {
+            position: absolute;
+            inset: -12px;
+            background-image: var(--bin-room-bg, none);
+            background-size: cover;
+            background-position: center 62%;
+            filter: blur(9px) saturate(1.4) brightness(0.92);
+            opacity: 0.78;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .vocab-bin:nth-child(2) .bin-glass-bg {
+            background-position: center 50%;
+        }
+
+        .vocab-bin.locked .bin-glass-bg {
+            filter: blur(10px) saturate(1.1) brightness(0.55);
+            opacity: 0.62;
+        }
+
+        /* Frosted plastic rim lip */
+        .bin-body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -2px;
+            right: -2px;
+            height: 11px;
+            z-index: 1;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(120, 200, 255, 0.32) 100%);
+            border-bottom: 1.5px solid rgba(255, 255, 255, 0.42);
+            box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55);
+        }
+
+        /* Subtle glossy diagonal glass reflection */
+        .bin-body::after {
+            content: '';
+            position: absolute;
+            top: 11px;
+            left: 5px;
+            right: 5px;
+            height: 22px;
+            z-index: 1;
+            border-radius: 7px;
+            background: linear-gradient(165deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.04) 65%, rgba(255, 255, 255, 0) 100%);
+            pointer-events: none;
+        }
+
+        .bin-word-wrap {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            gap: 1px;
+            margin-top: 2px;
+        }
+
+        .bin-word {
+            color: #ffffff;
+            font-size: 1.06rem;
+            font-weight: 900;
+            line-height: 1.25;
+            text-shadow: 0 2px 0 rgba(11, 40, 88, 0.85), 0 0 6px rgba(11, 40, 88, 0.45);
+            word-break: keep-all;
+        }
+
+        .bin-word rt {
+            font-size: 0.56rem;
+            font-weight: 800;
+            color: #d9f1ff;
+        }
+
+        .bin-en {
+            color: #d6ecff;
+            font-size: 0.64rem;
+            font-weight: 800;
+            line-height: 1.1;
+            text-shadow: 0 1px 0 rgba(11, 40, 88, 0.75);
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .bin-counter {
+            position: relative;
+            z-index: 2;
+            margin-top: 3px;
+            padding: 1px 9px;
+            border-radius: 999px;
+            background: rgba(11, 42, 92, 0.45);
+            color: #ffffff;
+            font-size: 0.74rem;
+            font-weight: 900;
+            letter-spacing: 0.3px;
+            text-shadow: 0 1px 1px rgba(0, 0, 0, 0.5);
+        }
+
+        .vocab-bin.bin-ready-pulse .bin-body {
+            border-color: #ffe066;
+            box-shadow: 0 0 0 2px #ffe066, 0 4px 0 #0f3264;
+        }
+
+        /* Locked 3rd Blue Bin (lid + padlock + golden coin button) */
+        .vocab-bin.locked .bin-body {
+            background: linear-gradient(180deg, #4b8fdf 0%, #2b6cc4 50%, #1d51a0 100%);
+            padding: 10px 6px 8px;
+            justify-content: space-between;
+        }
+
+        .vocab-bin.locked .bin-body::before {
+            height: 20px;
+            background: linear-gradient(180deg, #69b2ff 0%, #3a85e0 100%);
+            border-bottom: 2.5px solid #164488;
+        }
+
+        .bin-lock-badge {
+            position: relative;
+            z-index: 2;
+            width: 24px;
+            height: 24px;
+            margin-top: 1px;
+            border-radius: 6px;
+            background: #23477c;
+            border: 2px solid #8fc7ff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.82rem;
+            box-shadow: 0 2px 3px rgba(0, 0, 0, 0.28);
+        }
+
+        .bin-unlock-btn {
+            position: relative;
+            z-index: 2;
+            margin-top: 8px;
+            padding: 4px 12px;
+            border-radius: 9px;
+            border: 2px solid #7d4500;
+            background: linear-gradient(180deg, #ffe778 0%, #f5b324 55%, #de8f0c 100%);
+            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 2px 0 #7d4500;
+            color: #462300;
+            font-size: 0.82rem;
+            font-weight: 900;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+
+        .bin-unlock-btn:active { transform: scale(0.93); }
+
+        .bin-unlock-btn.unaffordable,
+        .tray-slot-unlock.unaffordable {
+            filter: saturate(0.72) brightness(0.95);
+        }
+
+        /* Holding Tray / Overflow Dock (7 slots) */
+        .vocab-tray-outer {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            margin-top: 2px;
+        }
+
+        .vocab-tray {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 5px;
+            width: 100%;
+            max-width: 440px;
+            padding: 6px 7px;
+            border-radius: 16px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(219, 239, 255, 0.62) 100%);
+            backdrop-filter: blur(12px) saturate(130%);
+            -webkit-backdrop-filter: blur(12px) saturate(130%);
+            border: 2.5px solid rgba(255, 255, 255, 0.7);
+            box-shadow:
+                inset 0 2px 4px rgba(20, 74, 145, 0.14),
+                0 0 0 2px rgba(30, 108, 200, 0.62),
+                0 4px 0 rgba(17, 59, 117, 0.68),
+                0 7px 14px rgba(0, 0, 0, 0.3);
+        }
+
+        .tray-slot {
+            position: relative;
+            aspect-ratio: 1 / 1;
+            min-height: 36px;
+            border-radius: 9px;
+            border: 2px solid #9dc4ea;
+            background:
+                repeating-linear-gradient(
+                    45deg,
+                    rgba(255, 255, 255, 0.55) 0px,
+                    rgba(255, 255, 255, 0.55) 3px,
+                    rgba(229, 240, 252, 0.55) 3px,
+                    rgba(229, 240, 252, 0.55) 6px
+                ),
+                #edf6ff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2px;
+            cursor: default;
+            overflow: hidden;
+            transition: transform 0.16s ease, border-color 0.16s ease;
+        }
+
+        .tray-slot.empty-alert {
+            border-color: #d98aa0;
+            background:
+                repeating-linear-gradient(
+                    45deg,
+                    #f6d9e1 0px,
+                    #f6d9e1 3px,
+                    #edd0d9 3px,
+                    #edd0d9 6px
+                );
+        }
+
+        .tray-slot.filled {
+            border-color: #6ca6df;
+            background: linear-gradient(180deg, #ffffff 0%, #e4f2ff 100%);
+            cursor: pointer;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+
+        .tray-slot.filled:active {
+            transform: scale(0.92);
+        }
+
+        .tray-slot-art {
+            width: 90%;
+            height: 90%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: popIn 0.24s ease;
+            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.18));
+        }
+
+        .tray-slot.locked {
+            border: 2px solid #915204;
+            background: linear-gradient(180deg, #ffe97d 0%, #f5b423 55%, #de8f0c 100%);
+            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 2px 0 #7d4500;
+            padding: 0;
+        }
+
+        .tray-slot-unlock {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: transparent;
+            color: #462300;
+            font-size: 0.68rem;
+            font-weight: 900;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 0;
+            line-height: 1.05;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .tray-slot-unlock .coin-dot {
+            font-size: 0.78rem;
+            line-height: 1;
+        }
+
+        /* Wide Horizontally Draggable Isometric Room Viewport */
+        .vocab-pan-viewport {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            cursor: grab;
+            z-index: 5;
+            background-color: var(--room-wall);
+            touch-action: pan-x;
+        }
+
+        .vocab-pan-viewport::-webkit-scrollbar {
+            display: none;
+        }
+
+        .vocab-pan-viewport.dragging {
+            cursor: grabbing;
+            user-select: none;
+        }
+
+        .vocab-pan-canvas {
+            position: relative;
+            height: 100%;
+            aspect-ratio: 16 / 9;
+            min-width: 100%;
+            flex-shrink: 0;
+            background-color: var(--room-wall);
+            background-size: 100% 100%;
+            background-position: center bottom;
+            background-repeat: no-repeat;
+        }
+
+        /* Subtle top gradient blending the header wall seamlessly into the wide room */
+        .vocab-pan-canvas::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 28px;
+            background: linear-gradient(180deg, var(--room-wall) 0%, rgba(0, 0, 0, 0) 100%);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .vocab-messy-pile {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+        }
+
+        .pile-prop {
+            position: absolute;
+            width: 74px;
+            height: 74px;
+            padding: 0;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-drag: none;
+            -webkit-tap-highlight-color: transparent;
+            transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--sc, 1));
+            transition: transform 0.16s ease,
+                        opacity 0.2s ease,
+                        filter 0.18s ease;
+        }
+
+        .pile-prop.drop-in {
+            animation: pileDrop 0.44s cubic-bezier(0.22, 1.35, 0.36, 1) backwards;
+            animation-delay: var(--delay, 0ms);
+        }
+
+        @keyframes pileDrop {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -150%) rotate(calc(var(--rot, 0deg) + 22deg)) scale(1.2);
+            }
+            100% {
+                opacity: 1;
+                transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--sc, 1));
+            }
+        }
+
+        /* Clear visual feedback: covered items sit slightly darker and cannot be picked */
+        .pile-prop.is-blocked {
+            cursor: not-allowed;
+        }
+
+        .pile-prop.is-blocked .pile-prop-art {
+            filter: brightness(0.79) saturate(0.84) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.26));
+        }
+
+        .pile-prop:not(.is-blocked):not(.placed):hover {
+            transform: translate(-50%, -56%) rotate(var(--rot, 0deg)) scale(calc(var(--sc, 1) * 1.12));
+            filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.38));
+        }
+
+        .pile-prop:not(.is-blocked):not(.placed):active {
+            transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(calc(var(--sc, 1) * 0.92));
+        }
+
+        .pile-prop.blocker-nudge {
+            animation: blockerNudge 0.36s ease;
+            filter: drop-shadow(0 0 10px rgba(255, 224, 102, 0.95));
+        }
+
+        @keyframes blockerNudge {
+            0%, 100% { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--sc, 1)); }
+            30% { transform: translate(-50%, -59%) rotate(calc(var(--rot, 0deg) - 6deg)) scale(calc(var(--sc, 1) * 1.08)); }
+            65% { transform: translate(-50%, -54%) rotate(calc(var(--rot, 0deg) + 6deg)) scale(calc(var(--sc, 1) * 1.06)); }
+        }
+
+        .pile-prop.blocked-shake {
+            animation: blockedShake 0.32s ease;
+        }
+
+        @keyframes blockedShake {
+            0%, 100% { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--sc, 1)); }
+            25% { transform: translate(calc(-50% - 5px), -50%) rotate(var(--rot, 0deg)) scale(var(--sc, 1)); }
+            75% { transform: translate(calc(-50% + 5px), -50%) rotate(var(--rot, 0deg)) scale(var(--sc, 1)); }
+        }
+
+        .pile-prop.placed {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .pile-prop.hint-glow {
+            filter: drop-shadow(0 0 16px #ffe066) drop-shadow(0 0 6px #4cb8ff);
+            animation: hintPulse 0.45s ease infinite alternate;
+        }
+
+        /* Subtle Horizontal Pan Indicator */
+        .vocab-pan-bar {
+            position: absolute;
+            bottom: max(5px, env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            width: 112px;
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(20, 14, 10, 0.36);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            z-index: 26;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .vocab-pan-thumb {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 36%;
+            border-radius: 999px;
+            background: rgba(255, 240, 210, 0.88);
+            transition: left 0.06s linear;
+        }
+
+        .vocab-pan-hint-edge {
+            position: absolute;
+            top: 56%;
+            transform: translateY(-50%);
+            z-index: 22;
+            width: 28px;
+            height: 44px;
+            border: none;
+            border-radius: 12px;
+            background: rgba(24, 16, 12, 0.42);
+            color: rgba(255, 248, 236, 0.92);
+            font-size: 1.05rem;
+            font-weight: 900;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: opacity 0.2s ease, background 0.15s ease;
+        }
+
+        .vocab-pan-hint-edge.left { left: 6px; }
+        .vocab-pan-hint-edge.right { right: 6px; }
+        .vocab-pan-hint-edge:hover { background: rgba(24, 16, 12, 0.65); }
+        .vocab-pan-hint-edge.hidden { opacity: 0; pointer-events: none; }
+
+        /* Styled vibrant fallback backdrop for queued locations pending bespoke HD illustration */
+        .vocab-pan-canvas.fallback-room {
+            background-image:
+                /* Cream crown molding & baseboard lines */
+                linear-gradient(180deg,
+                    var(--room-wall) 0%,
+                    var(--room-wall) 14%,
+                    #f5ebd8 14%, #f5ebd8 16.5%,
+                    #d4c1a5 16.5%, #d4c1a5 17.5%,
+                    color-mix(in srgb, var(--room-wall) 86%, white) 17.5%,
+                    color-mix(in srgb, var(--room-wall) 95%, black) 50%,
+                    #f3ead8 50%, #f3ead8 53%,
+                    rgba(0,0,0,0.18) 53%,
+                    rgba(255,248,236,0.92) 53.5%,
+                    rgba(232,216,192,0.96) 100%
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(120, 88, 60, 0.08) 0px,
+                    rgba(120, 88, 60, 0.08) 2px,
+                    transparent 2px,
+                    transparent 64px
+                );
+            background-size: 100% 100%, 100% 47%;
+            background-position: top left, bottom left;
+        }
+
+        /* Category-tabbed 64-Location Browser inside Settings */
+        .vocab-loc-tabs {
+            display: flex;
+            gap: 5px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            padding-bottom: 6px;
+            margin-bottom: 6px;
+        }
+
+        .vocab-loc-tabs::-webkit-scrollbar { display: none; }
+
+        .vocab-loc-tab {
+            flex-shrink: 0;
+            padding: 4px 9px;
+            border-radius: 999px;
+            border: 1.5px solid #9c6b4d;
+            background: #fff6ea;
+            color: #5b3724;
+            font-size: 0.7rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: background 0.14s ease, color 0.14s ease;
+        }
+
+        .vocab-loc-tab.active {
+            background: linear-gradient(180deg, #329eff 0%, #1672d6 100%);
+            border-color: #114585;
+            color: #fff;
+        }
+
+        .vocab-loc-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            max-height: 196px;
+            overflow-y: auto;
+            padding-right: 2px;
+            margin-bottom: 10px;
+        }
+
+        .vocab-loc-btn {
+            padding: 7px 8px;
+            border-radius: 12px;
+            border: 2px solid #8a5a3c;
+            background: #fff5e8;
+            color: #4a2d1f;
+            font-size: 0.74rem;
+            font-weight: 800;
+            cursor: pointer;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            transition: transform 0.12s ease, background 0.14s ease;
+        }
+
+        .loc-btn-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+            width: 100%;
+        }
+
+        .loc-btn-jp {
+            font-size: 0.78rem;
+            font-weight: 900;
+            line-height: 1.15;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .loc-btn-en {
+            font-size: 0.65rem;
+            font-weight: 700;
+            opacity: 0.78;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .loc-badge-hd {
+            flex-shrink: 0;
+            font-size: 0.56rem;
+            font-weight: 900;
+            padding: 1px 5px;
+            border-radius: 999px;
+            background: #18a974;
+            color: #fff;
+            letter-spacing: 0.3px;
+        }
+
+        .loc-badge-soon {
+            flex-shrink: 0;
+            font-size: 0.54rem;
+            font-weight: 800;
+            padding: 1px 4px;
+            border-radius: 999px;
+            background: rgba(120, 88, 60, 0.16);
+            color: #704e38;
+        }
+
+        .loc-badge-clear {
+            flex-shrink: 0;
+            font-size: 0.56rem;
+            font-weight: 900;
+            padding: 1px 5px;
+            border-radius: 999px;
+            background: #16a34a;
+            color: #fff;
+        }
+
+        .loc-badge-lock {
+            flex-shrink: 0;
+            font-size: 0.68rem;
+            line-height: 1;
+        }
+
+        .vocab-loc-btn.locked {
+            opacity: 0.58;
+            background: #e9dfd3;
+            border-color: #9e8a7a;
+            color: #6b5a4c;
+            cursor: not-allowed;
+        }
+
+        .vocab-loc-btn.active {
+            background: linear-gradient(180deg, #ffe778 0%, #f5b324 100%);
+            border-color: #7d4500;
+            color: #462300;
+            box-shadow: 0 2px 0 #7d4500;
+        }
+
+        @keyframes hintPulse {
+            from { transform: translate(-50%, -54%) rotate(0deg) scale(calc(var(--sc, 1) * 1.18)); }
+            to { transform: translate(-50%, -62%) rotate(0deg) scale(calc(var(--sc, 1) * 1.3)); }
+        }
+
+        .pile-prop-shadow {
+            position: absolute;
+            left: 50%;
+            bottom: 3px;
+            transform: translateX(-50%);
+            width: 54px;
+            height: 14px;
+            background: radial-gradient(ellipse at center, rgba(24, 16, 12, 0.42) 0%, transparent 72%);
+            pointer-events: none;
+        }
+
+        .pile-prop-art {
+            position: relative;
+            display: block;
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.28));
+        }
+
+        .pile-flying-prop {
+            position: fixed;
+            z-index: 2500;
+            width: 66px;
+            height: 66px;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease;
+            filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35));
+        }
+
+        .pile-score-pop {
+            position: fixed;
+            z-index: 2600;
+            transform: translate(-50%, -50%);
+            font-size: 0.96rem;
+            font-weight: 900;
+            color: #ffe066;
+            text-shadow: 0 2px 0 #462300, 0 3px 8px rgba(0, 0, 0, 0.55);
+            pointer-events: none;
+            animation: scoreFloatUp 0.72s ease forwards;
+        }
+
+        @keyframes scoreFloatUp {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+            100% { opacity: 0; transform: translate(-50%, -40px) scale(1.16); }
+        }
+
+        /* Minimal Floating Feedback Toast & Corner Helper Buttons */
+        .vocab-toast {
+            position: absolute;
+            bottom: max(12px, env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%) translateY(14px);
+            z-index: 30;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(34, 21, 17, 0.88);
+            border: 2px solid rgba(255, 224, 198, 0.28);
+            color: #fff8f0;
+            font-size: 0.78rem;
+            font-weight: 800;
+            white-space: nowrap;
+            max-width: calc(100% - 108px);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+        }
+
+        .vocab-toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .vocab-toast.success { border-color: #55efc4; color: #7bed9f; }
+        .vocab-toast.warn { border-color: #ffe066; color: #ffeaa7; }
+        .vocab-toast.error { border-color: #ff7675; color: #ffb8b8; }
+
+        .vocab-corner-btn {
+            position: absolute;
+            bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
+            z-index: 28;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 2.5px solid #164488;
+            background: linear-gradient(180deg, #4cb8ff 0%, #1c7fe8 60%, #1260bf 100%);
+            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.42), 0 3px 0 #103568, 0 5px 10px rgba(0, 0, 0, 0.38);
+            color: #fff;
+            font-size: 1.05rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.14s ease;
+        }
+
+        .vocab-corner-btn.right { right: 12px; }
+        .vocab-corner-btn:active { transform: scale(0.92) translateY(2px); }
+
+        /* Clean Settings Modal Controls */
+        .vocab-modal-card {
+            background: linear-gradient(180deg, #fffaf2 0%, #f5e6d3 100%);
+            border: 4px solid #7d4a2f;
+            border-radius: 24px;
+            padding: 22px 20px;
+            width: 90%;
+            max-width: 340px;
+            color: #3a241c;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+            text-align: center;
+        }
+
+        .vocab-modal-card h3 {
+            font-size: 1.25rem;
+            font-weight: 900;
+            margin-bottom: 14px;
+            color: #3a241c;
+        }
+
+        .vocab-settings-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .vocab-set-btn {
+            padding: 10px 8px;
+            border-radius: 14px;
+            border: 2.5px solid #164488;
+            background: linear-gradient(180deg, #4cb8ff 0%, #1d7fe6 100%);
+            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 3px 0 #103568;
+            color: #ffffff;
+            font-size: 0.84rem;
+            font-weight: 900;
+            cursor: pointer;
+            transition: transform 0.12s ease;
+        }
+
+        .vocab-set-btn.off {
+            background: linear-gradient(180deg, #b8aba3 0%, #8e8078 100%);
+            border-color: #5c5049;
+            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #4d423c;
+        }
+
+        .vocab-set-btn.gold {
+            background: linear-gradient(180deg, #ffe778 0%, #f5b324 100%);
+            border-color: #7d4500;
+            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 3px 0 #7d4500;
+            color: #462300;
+        }
+
+        .vocab-set-btn.danger {
+            background: linear-gradient(180deg, #ff7675 0%, #d63031 100%);
+            border-color: #7c1818;
+            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #6b1515;
+        }
+
+        .vocab-set-btn:active { transform: scale(0.95) translateY(1px); }
+
+        @media (max-width: 390px) {
+            .vocab-top-zone { padding-left: 8px; padding-right: 8px; gap: 6px; }
+            .vocab-bins-row { gap: 6px; }
+            .bin-body { min-height: 70px; padding: 12px 4px 4px; }
+            .bin-word { font-size: 0.94rem; }
+            .vocab-tray { gap: 4px; padding: 5px; }
+            .tray-slot { min-height: 32px; }
+            .pile-prop { width: 64px; height: 64px; }
+        }
     </style>
 </head>
 <body>
@@ -1176,6 +2245,12 @@
                     <div class="menu-card-icon">形</div>
                     <div class="menu-card-title">Adjectives (形容詞)</div>
                     <div class="menu-card-desc">Descriptive words</div>
+                </div>
+                <div class="menu-card" onclick="startVocabSortGame()">
+                    <span class="menu-card-badge">NEW</span>
+                    <div class="menu-card-icon">🧺</div>
+                    <div class="menu-card-title">Room Pile Finder (言葉探し)</div>
+                    <div class="menu-card-desc">Find Japanese items in a messy room pile</div>
                 </div>
             </div>
 
@@ -1472,6 +2547,89 @@
                     </div>
                 </footer>
             </div>
+            </div>
+        </div>
+
+        <!-- Wide Panoramic Room Collector Game Screen -->
+        <div class="screen" id="vocabSortScreen">
+            <div class="vocab-game-shell" id="vocabRoomScene">
+                <!-- Pinned Top Wall UI: Level, Coins, Location, Settings Gear, 3 Blue Bins, 7-Slot Holding Tray -->
+                <div class="vocab-top-zone">
+                    <div class="vocab-top-bar">
+                        <div class="vocab-top-left">
+                            <div class="vocab-level-pill" id="vocabSortLevelBadge">Level 1</div>
+                            <div class="vocab-coin-pill" id="vocabCoinBadge">300</div>
+                            <button type="button" class="vocab-location-chip" id="vocabLocationBadge" onclick="openVocabSettings()" title="Change room location">美容室 Salon</button>
+                        </div>
+                        <button type="button" class="vocab-gear-btn" onclick="openVocabSettings()" aria-label="Settings" title="Settings">
+                            <svg class="gear-svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="3.4" fill="rgba(255,255,255,0.22)"/>
+                                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="vocab-bins-row" id="vocabBinsRow"></div>
+
+                    <div class="vocab-tray-outer">
+                        <div class="vocab-tray" id="vocabHoldingTray"></div>
+                    </div>
+                </div>
+
+                <!-- Horizontally Draggable Wide Isometric Room -->
+                <div class="vocab-pan-viewport" id="vocabPanViewport">
+                    <div class="vocab-pan-canvas" id="vocabPanCanvas">
+                        <div class="vocab-messy-pile" id="vocabMessyPile"></div>
+                    </div>
+                </div>
+
+                <!-- Subtle Edge Pan Arrows & Bottom Scroll Progress Thumb -->
+                <button type="button" class="vocab-pan-hint-edge left hidden" id="vocabPanLeftBtn" onclick="nudgeRoomPan(-1)" aria-label="Scroll left">‹</button>
+                <button type="button" class="vocab-pan-hint-edge right" id="vocabPanRightBtn" onclick="nudgeRoomPan(1)" aria-label="Scroll right">›</button>
+                <div class="vocab-pan-bar" aria-hidden="true">
+                    <div class="vocab-pan-thumb" id="vocabPanThumb"></div>
+                </div>
+
+                <!-- Minimal Floating Toast + Hint Button (no shuffle button) -->
+                <div class="vocab-toast" id="vocabFeedbackMsg"></div>
+                <button type="button" class="vocab-corner-btn right" onclick="peekVocabHint()" title="Find an unblocked target item" aria-label="Hint">
+                    <svg class="corner-svg" viewBox="0 0 24 24" fill="none" stroke="#ffe778" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 18h6"/><path d="M10 22h4"/>
+                        <path d="M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2z" fill="rgba(255,231,120,0.32)"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Settings & Location Switcher Modal -->
+            <div class="modal-overlay" id="vocabSettingsModal" style="z-index: 945;" onclick="if(event.target===this) closeVocabSettings()">
+                <div class="vocab-modal-card" style="max-width: 380px;">
+                    <h3>⚙️ Locations & Settings</h3>
+                    <div style="font-size: 0.8rem; font-weight: 800; color: #7d4a2f; margin-bottom: 4px;" id="vocabSettingsStats">Score 0 • Remaining 0</div>
+                    <div style="font-size: 0.7rem; font-weight: 900; color: #18a974; margin-bottom: 8px;" id="vocabLocProgress">64 Locations • 8 HD Illustrated</div>
+                    <div class="vocab-loc-tabs" id="vocabLocTabs"></div>
+                    <div class="vocab-loc-grid" id="vocabLocationPicker"></div>
+                    <div class="vocab-settings-grid">
+                        <button type="button" class="vocab-set-btn" id="vocabFuriganaToggle" onclick="toggleVocabFurigana()">あ Furigana: ON</button>
+                        <button type="button" class="vocab-set-btn" id="vocabHintToggle" onclick="toggleVocabHint()">EN Meaning: ON</button>
+                        <button type="button" class="vocab-set-btn gold" onclick="closeVocabSettings(); peekVocabHint();">💡 Hint</button>
+                        <button type="button" class="vocab-set-btn" onclick="closeVocabSettings(); setupPileLevel(vocabPileState.level);">↻ Restart Lv</button>
+                        <button type="button" class="vocab-set-btn danger" style="grid-column: span 2;" onclick="closeVocabSettings(); exitVocabSortGame();">← Exit Room</button>
+                    </div>
+                    <button type="button" class="vocab-set-btn gold" style="width: 100%;" onclick="closeVocabSettings()">Resume Playing</button>
+                </div>
+            </div>
+
+            <!-- Level Complete / Tray Full Overlay -->
+            <div class="modal-overlay" id="vocabLevelModal" style="z-index: 950;">
+                <div class="vocab-modal-card">
+                    <h3 id="vocabLevelModalTitle">🎉 Level Clear!</h3>
+                    <div style="font-size: 2.2rem; margin: 6px 0 8px;" id="vocabLevelStars">⭐⭐⭐</div>
+                    <div style="font-size: 0.88rem; font-weight: 700; color: #6b4836; margin-bottom: 18px;" id="vocabLevelStats"></div>
+                    <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+                        <button type="button" class="vocab-set-btn" style="flex: 1; min-width: 120px;" id="vocabSecondaryModalBtn" onclick="finishVocabSortSession()">Save & Exit</button>
+                        <button type="button" class="vocab-set-btn gold" style="flex: 1; min-width: 130px;" id="vocabNextLevelBtn">Next Level →</button>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -1791,6 +2949,9 @@
     </div>
 
     <script src="mockExamData.js"></script>
+    <script src="vocabLocationsData.js"></script>
+    <script src="vocabUniqueBank.js"></script>
+    <script src="vocabRoomGame.js"></script>
     <script>
         // ===== DATA =====
         const hiraganaData = [
@@ -3411,6 +4572,9 @@
             }
             if (gameState.mockTimerInterval && screenId !== 'gameScreen') {
                 clearInterval(gameState.mockTimerInterval);
+            }
+            if (typeof vocabPileState !== 'undefined' && screenId !== 'vocabSortScreen') {
+                clearInterval(vocabPileState.timerInterval);
             }
         }
 
