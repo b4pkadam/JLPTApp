@@ -633,19 +633,13 @@
         .summary-stat-value { font-size: 1.6rem; font-weight: bold; color: var(--primary); }
         .summary-stat-label { color: var(--text-secondary); font-size: 0.8rem; }
 
-        .confetti {
+        #celebrationCanvas {
             position: fixed;
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
             pointer-events: none;
-            z-index: 2000;
-            animation: confettiFall 3s ease-out forwards;
-        }
-
-        @keyframes confettiFall {
-            0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
-            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+            z-index: 2600;
         }
 
         .streak-display {
@@ -6375,18 +6369,375 @@
 
 
 
-        // ===== CONFETTI =====
-        function createConfetti() {
-            const colors = ['#6C5CE7', '#00CEC9', '#FDCB6E', '#FF6B6B', '#00B894'];
-            for (let i = 0; i < 50; i++) {
-                const c = document.createElement('div');
-                c.className = 'confetti';
-                c.style.left = Math.random() * 100 + 'vw';
-                c.style.background = colors[Math.floor(Math.random() * colors.length)];
-                c.style.animationDelay = Math.random() * 2 + 's';
-                document.body.appendChild(c);
-                setTimeout(() => c.remove(), 3000);
+        // ===== JAPANESE CELEBRATION FX (Hanabi Fireworks + Sakura Blossoms + Festival Cannons) =====
+        let celebrationAnimId = null;
+        let celebrationCycleIdx = 0;
+
+        function createConfetti(forcedTheme) {
+            const themes = ['hanabi', 'sakura', 'festival'];
+            const theme = (forcedTheme && themes.includes(forcedTheme))
+                ? forcedTheme
+                : themes[celebrationCycleIdx++ % themes.length];
+
+            const existing = document.getElementById('celebrationCanvas');
+            if (existing) existing.remove();
+            if (celebrationAnimId) {
+                cancelAnimationFrame(celebrationAnimId);
+                celebrationAnimId = null;
             }
+
+            const canvas = document.createElement('canvas');
+            canvas.id = 'celebrationCanvas';
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const W = window.innerWidth;
+            const H = window.innerHeight;
+            canvas.width = Math.round(W * dpr);
+            canvas.height = Math.round(H * dpr);
+            document.body.appendChild(canvas);
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const particles = [];
+            const rockets = [];
+            const petals = [];
+            const ribbons = [];
+            const startTime = performance.now();
+            const MAX_DURATION = 4200;
+
+            const PALETTES = [
+                ['#FFD166', '#FF6B6B', '#FFF3B0', '#FF99C8'], // Gold & Sakura
+                ['#4CC9F0', '#72EFDD', '#F72585', '#FFFFFF'], // Neon Matsuri
+                ['#FFE066', '#FF9F1C', '#E71D36', '#FFFDF7'], // Crimson Lantern
+                ['#B8F2E6', '#A0C4FF', '#BDB2FF', '#FFD6A5']  // Pastel Lantern
+            ];
+
+            function spawnHanabiBurst(x, y, palette, count = 46, scale = 1) {
+                // Core flash ring
+                particles.push({
+                    type: 'flash', x, y, r: 6 * scale, maxR: 54 * scale,
+                    color: '#FFF9DB', life: 0, maxLife: 340
+                });
+                // Outer chrysanthemum ring
+                for (let i = 0; i < count; i++) {
+                    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.14;
+                    const speed = (2.2 + Math.random() * 2.8) * scale;
+                    const color = palette[i % palette.length];
+                    particles.push({
+                        type: 'spark', x, y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        drag: 0.968,
+                        gravity: 0.055,
+                        size: (2.2 + Math.random() * 2.2) * scale,
+                        color,
+                        trail: [],
+                        twinkle: Math.random() * 6.28,
+                        life: 0,
+                        maxLife: 1100 + Math.random() * 550
+                    });
+                }
+                // Inner golden star ring
+                const inner = Math.round(count * 0.42);
+                for (let i = 0; i < inner; i++) {
+                    const angle = (Math.PI * 2 * i) / inner + Math.random() * 0.2;
+                    const speed = (0.9 + Math.random() * 1.1) * scale;
+                    particles.push({
+                        type: 'star', x, y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        drag: 0.96,
+                        gravity: 0.035,
+                        size: (4.5 + Math.random() * 3) * scale,
+                        rot: Math.random() * 6.28,
+                        vRot: (Math.random() - 0.5) * 0.14,
+                        color: i % 2 === 0 ? '#FFE66D' : '#FFFFFF',
+                        life: 0,
+                        maxLife: 950 + Math.random() * 450
+                    });
+                }
+            }
+
+            function drawStar(cx, cy, spikes, outerR, innerR, rot, fill) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(rot);
+                ctx.beginPath();
+                for (let i = 0; i < spikes * 2; i++) {
+                    const r = i % 2 === 0 ? outerR : innerR;
+                    const a = (i * Math.PI) / spikes;
+                    const px = Math.cos(a) * r;
+                    const py = Math.sin(a) * r;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.fillStyle = fill;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function drawSakuraPetal(p) {
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.scale(Math.cos(p.flip) * 0.8 + 0.2, 1);
+                const s = p.size;
+                ctx.beginPath();
+                ctx.moveTo(0, -s);
+                ctx.bezierCurveTo(s * 0.95, -s * 0.55, s * 0.85, s * 0.65, 0, s);
+                ctx.bezierCurveTo(-s * 0.85, s * 0.65, -s * 0.95, -s * 0.55, 0, -s);
+                ctx.closePath();
+                ctx.fillStyle = p.color;
+                ctx.fill();
+                // Delicate notch at petal tip
+                ctx.beginPath();
+                ctx.moveTo(-s * 0.18, -s * 0.92);
+                ctx.lineTo(0, -s * 0.62);
+                ctx.lineTo(s * 0.18, -s * 0.92);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function spawnSakuraWave(count) {
+                const colors = ['#FFB7C5', '#FFD6E0', '#FF9BB3', '#FFF0F3', '#FFE5EC'];
+                for (let i = 0; i < count; i++) {
+                    petals.push({
+                        x: Math.random() * (W + 120) - 60,
+                        y: -20 - Math.random() * (H * 0.45),
+                        vx: -0.9 + Math.random() * 2.2,
+                        vy: 1.6 + Math.random() * 2.4,
+                        size: 6 + Math.random() * 7,
+                        rot: Math.random() * 6.28,
+                        vRot: (Math.random() - 0.5) * 0.08,
+                        flip: Math.random() * 6.28,
+                        vFlip: 0.04 + Math.random() * 0.06,
+                        sway: Math.random() * 6.28,
+                        color: colors[i % colors.length],
+                        life: 0,
+                        maxLife: 2800 + Math.random() * 1100
+                    });
+                }
+            }
+
+            function spawnFestivalCannon(fromLeft) {
+                const originX = fromLeft ? -10 : W + 10;
+                const originY = H * 0.88;
+                const baseAngle = fromLeft ? -Math.PI * 0.34 : -Math.PI * 0.66;
+                const colors = ['#FFD166', '#FF6B6B', '#00CEC9', '#A29BFE', '#55EFC4', '#FFB7C5'];
+                for (let i = 0; i < 34; i++) {
+                    const spread = (Math.random() - 0.5) * 0.5;
+                    const speed = (9.5 + Math.random() * 7.5) * (W < 500 ? 0.96 : 1.15);
+                    const angle = baseAngle + spread;
+                    const kind = i % 5 === 0 ? 'star' : (i % 5 === 1 ? 'sakura' : 'ribbon');
+                    ribbons.push({
+                        kind,
+                        x: originX,
+                        y: originY,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        drag: 0.975,
+                        gravity: 0.145,
+                        w: 6 + Math.random() * 6,
+                        h: 10 + Math.random() * 8,
+                        rot: Math.random() * 6.28,
+                        vRot: (Math.random() - 0.5) * 0.25,
+                        flip: Math.random() * 6.28,
+                        vFlip: 0.08 + Math.random() * 0.12,
+                        color: colors[i % colors.length],
+                        life: 0,
+                        maxLife: 2400 + Math.random() * 1100
+                    });
+                }
+            }
+
+            // Initialize chosen celebration theme (all start IMMEDIATELY with zero dead center dots!)
+            if (theme === 'hanabi') {
+                // Instant hero firework + 4 staggered festival rockets
+                spawnHanabiBurst(W * 0.5, H * 0.28, PALETTES[0], 50, W < 500 ? 0.88 : 1.15);
+                const launchPlan = [
+                    { delay: 220, tx: W * 0.24, ty: H * 0.24, p: PALETTES[1] },
+                    { delay: 460, tx: W * 0.78, ty: H * 0.26, p: PALETTES[2] },
+                    { delay: 820, tx: W * 0.48, ty: H * 0.18, p: PALETTES[3] },
+                    { delay: 1180, tx: W * 0.7, ty: H * 0.36, p: PALETTES[0] }
+                ];
+                launchPlan.forEach(lp => {
+                    rockets.push({
+                        x: lp.tx + (Math.random() - 0.5) * 70,
+                        y: H + 12,
+                        tx: lp.tx,
+                        ty: lp.ty,
+                        delay: lp.delay,
+                        launched: false,
+                        done: false,
+                        palette: lp.p,
+                        trail: []
+                    });
+                });
+                spawnSakuraWave(18);
+            } else if (theme === 'sakura') {
+                spawnSakuraWave(58);
+                // Golden blessing stars & subtle twin pop
+                spawnHanabiBurst(W * 0.28, H * 0.32, ['#FFD166', '#FFB7C5', '#FFFFFF'], 24, 0.7);
+                spawnHanabiBurst(W * 0.72, H * 0.28, ['#FFD166', '#FFD6E0', '#FFFFFF'], 24, 0.7);
+            } else {
+                spawnFestivalCannon(true);
+                spawnFestivalCannon(false);
+                spawnHanabiBurst(W * 0.5, H * 0.24, PALETTES[0], 34, 0.82);
+            }
+
+            let lastTime = startTime;
+            function frame(now) {
+                const dt = Math.min(40, Math.max(8, now - lastTime));
+                const elapsed = now - startTime;
+                lastTime = now;
+                const scaleDt = dt / 16.67;
+
+                ctx.clearRect(0, 0, W, H);
+
+                // Update & draw rising rockets
+                for (let i = rockets.length - 1; i >= 0; i--) {
+                    const rk = rockets[i];
+                    if (elapsed < rk.delay) continue;
+                    rk.launched = true;
+                    rk.x += (rk.tx - rk.x) * 0.14 * scaleDt;
+                    rk.y += (rk.ty - rk.y) * 0.14 * scaleDt;
+                    rk.trail.push({ x: rk.x, y: rk.y });
+                    if (rk.trail.length > 9) rk.trail.shift();
+
+                    for (let t = 0; t < rk.trail.length; t++) {
+                        const alpha = (t + 1) / rk.trail.length;
+                        ctx.beginPath();
+                        ctx.arc(rk.trail[t].x, rk.trail[t].y, 2.2 * alpha, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(255, 226, 130, ${alpha * 0.85})`;
+                        ctx.fill();
+                    }
+
+                    if (Math.hypot(rk.tx - rk.x, rk.ty - rk.y) < 18) {
+                        spawnHanabiBurst(rk.x, rk.y, rk.palette, 42, W < 500 ? 0.82 : 1.05);
+                        rockets.splice(i, 1);
+                    }
+                }
+
+                // Update & draw firework sparks, flash rings & stars
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.life += dt;
+                    if (p.life >= p.maxLife) {
+                        particles.splice(i, 1);
+                        continue;
+                    }
+                    const prog = p.life / p.maxLife;
+                    const alpha = Math.max(0, 1 - Math.pow(prog, 1.55));
+
+                    if (p.type === 'flash') {
+                        const rad = p.r + (p.maxR - p.r) * (1 - Math.pow(1 - prog, 3));
+                        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
+                        grad.addColorStop(0, `rgba(255, 250, 210, ${alpha * 0.75})`);
+                        grad.addColorStop(0.5, `rgba(255, 200, 120, ${alpha * 0.25})`);
+                        grad.addColorStop(1, 'rgba(255, 200, 120, 0)');
+                        ctx.fillStyle = grad;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+                        ctx.fill();
+                        continue;
+                    }
+
+                    p.vx *= Math.pow(p.drag, scaleDt);
+                    p.vy = p.vy * Math.pow(p.drag, scaleDt) + p.gravity * scaleDt;
+                    p.x += p.vx * scaleDt;
+                    p.y += p.vy * scaleDt;
+
+                    if (p.type === 'spark') {
+                        p.trail.push({ x: p.x, y: p.y });
+                        if (p.trail.length > 6) p.trail.shift();
+                        if (p.trail.length > 1) {
+                            ctx.beginPath();
+                            ctx.moveTo(p.trail[0].x, p.trail[0].y);
+                            for (let t = 1; t < p.trail.length; t++) ctx.lineTo(p.trail[t].x, p.trail[t].y);
+                            ctx.strokeStyle = p.color;
+                            ctx.globalAlpha = alpha * 0.55;
+                            ctx.lineWidth = Math.max(1, p.size * 0.7);
+                            ctx.lineCap = 'round';
+                            ctx.stroke();
+                        }
+                        const twinkle = 0.72 + 0.28 * Math.sin(now * 0.025 + p.twinkle);
+                        ctx.globalAlpha = alpha * twinkle;
+                        ctx.fillStyle = p.color;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, Math.max(0.8, p.size * (1 - prog * 0.45)), 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.globalAlpha = 1;
+                    } else if (p.type === 'star') {
+                        p.rot += p.vRot * scaleDt;
+                        ctx.globalAlpha = alpha;
+                        drawStar(p.x, p.y, 4, p.size * (1 - prog * 0.35), p.size * 0.4, p.rot, p.color);
+                        ctx.globalAlpha = 1;
+                    }
+                }
+
+                // Update & draw drifting sakura petals
+                for (let i = petals.length - 1; i >= 0; i--) {
+                    const p = petals[i];
+                    p.life += dt;
+                    if (p.life >= p.maxLife || p.y > H + 30) {
+                        petals.splice(i, 1);
+                        continue;
+                    }
+                    const prog = p.life / p.maxLife;
+                    p.sway += 0.05 * scaleDt;
+                    p.x += (p.vx + Math.sin(p.sway) * 0.9) * scaleDt;
+                    p.y += p.vy * scaleDt;
+                    p.rot += p.vRot * scaleDt;
+                    p.flip += p.vFlip * scaleDt;
+                    ctx.globalAlpha = Math.max(0, 1 - Math.pow(prog, 2.2));
+                    drawSakuraPetal(p);
+                    ctx.globalAlpha = 1;
+                }
+
+                // Update & draw festival cannon ribbons, stars & sakura
+                for (let i = ribbons.length - 1; i >= 0; i--) {
+                    const r = ribbons[i];
+                    r.life += dt;
+                    if (r.life >= r.maxLife || r.y > H + 40) {
+                        ribbons.splice(i, 1);
+                        continue;
+                    }
+                    const prog = r.life / r.maxLife;
+                    r.vx *= Math.pow(r.drag, scaleDt);
+                    r.vy = r.vy * Math.pow(r.drag, scaleDt) + r.gravity * scaleDt;
+                    r.x += r.vx * scaleDt;
+                    r.y += r.vy * scaleDt;
+                    r.rot += r.vRot * scaleDt;
+                    r.flip += r.vFlip * scaleDt;
+                    ctx.globalAlpha = Math.max(0, 1 - Math.pow(prog, 2.4));
+                    if (r.kind === 'star') {
+                        drawStar(r.x, r.y, 5, r.w * 0.95, r.w * 0.42, r.rot, r.color);
+                    } else if (r.kind === 'sakura') {
+                        drawSakuraPetal({ x: r.x, y: r.y, rot: r.rot, flip: r.flip, size: r.w * 0.95, color: '#FFB7C5' });
+                    } else {
+                        ctx.save();
+                        ctx.translate(r.x, r.y);
+                        ctx.rotate(r.rot);
+                        ctx.scale(Math.cos(r.flip), 1);
+                        ctx.fillStyle = r.color;
+                        ctx.fillRect(-r.w / 2, -r.h / 2, r.w, r.h);
+                        ctx.restore();
+                    }
+                    ctx.globalAlpha = 1;
+                }
+
+                const alive = rockets.length > 0 || particles.length > 0 || petals.length > 0 || ribbons.length > 0;
+                if (alive && elapsed < MAX_DURATION) {
+                    celebrationAnimId = requestAnimationFrame(frame);
+                } else {
+                    canvas.remove();
+                    celebrationAnimId = null;
+                }
+            }
+
+            celebrationAnimId = requestAnimationFrame(frame);
         }
 
         // ===== UTILITIES =====
