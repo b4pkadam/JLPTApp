@@ -2,5 +2,5 @@
   "version": "1.0.0",
   "commit": "local",
   "updatedAt": "2026-12-20T17:50:00+09:00",
-  "notes": "Auto-save lesson progress, ALL words & grammar rounds, Male/Female voices & N4 Lesson 26!"
+  "notes": "Clean kanji-only furigana (no katakana furigana, no repeated full-hiragana sentences)!"
 }

@@ -39,19 +39,19 @@ const PATH_LANDMARKS = [
     { afterIdx: 25, icon: '🚀', label: 'N4 Start' }
 ];
 
-const VOICE_MODES = ['cast', 'female', 'male', 'slow'];
-const VOICE_MODE_META = {
-    cast:   { label: '🎙️ M/F Cast', cls: 'active' },
-    female: { label: '👩 Female',   cls: 'female' },
-    male:   { label: '👨 Male',     cls: 'male' },
-    slow:   { label: '🐢 Slow',     cls: 'slow' }
-};
+const TILE_PALETTES = [
+    { bg: 'linear-gradient(180deg,#e0f2fe 0%,#bae6fd 100%)', border: '#0284c7', text: '#0c4a6e', shadow: '#0369a1' }, // Sky
+    { bg: 'linear-gradient(180deg,#ffe4e6 0%,#fecdd3 100%)', border: '#e11d48', text: '#881337', shadow: '#be123c' }, // Coral
+    { bg: 'linear-gradient(180deg,#dcfce7 0%,#bbf7d0 100%)', border: '#16a34a', text: '#14532d', shadow: '#15803d' }, // Mint
+    { bg: 'linear-gradient(180deg,#fef3c7 0%,#fde68a 100%)', border: '#d97706', text: '#78350f', shadow: '#b45309' }, // Amber
+    { bg: 'linear-gradient(180deg,#f3e8ff 0%,#e9d5ff 100%)', border: '#7c3aed', text: '#4c1d95', shadow: '#6d28d9' }, // Violet
+    { bg: 'linear-gradient(180deg,#ccfbf1 0%,#99f6e4 100%)', border: '#0d9488', text: '#134e4a', shadow: '#0f766e' }  // Teal
+];
 
 const lessonsState = {
     view: 'map',           // 'map' | 'quest'
     lessonId: 1,
     showFurigana: true,
-    voiceMode: 'cast',
     voiceTurn: 0,
     progress: {},          // { [id]: { bestScore, stars, cleared, savedRun? } }
     // Quest state
@@ -65,11 +65,23 @@ const lessonsState = {
     // Sentence builder working slots
     sbSelected: [],
     sbPool: [],
+    sbSwapIdx: null,       // index in sbSelected currently armed for swap
+    sbDragIdx: null,       // index in sbSelected being dragged
     // Cheat sheet drawer
     notesOpen: false,
     notesTab: 'grammar',
     dialoguePlaying: false
 };
+
+// Warm up voices early so mobile/Android WebViews expose all installed Japanese voices
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+        window.speechSynthesis.getVoices();
+        window.speechSynthesis.addEventListener('voiceschanged', () => {
+            try { window.speechSynthesis.getVoices(); } catch (_) {}
+        });
+    } catch (_) {}
+}
 
 function loadLessonsProgress() {
     try {
@@ -162,38 +174,23 @@ function speakLsn(text, opts = {}) {
         const utt = new SpeechSynthesisUtterance(String(text));
         utt.lang = 'ja-JP';
 
-        let gender = 'female';
-        let rate = 0.92;
-        let pitch = 1.16;
-
-        if (lessonsState.voiceMode === 'slow' || opts.slow) {
-            gender = lessonsState.voiceTurn % 2 === 0 ? 'female' : 'male';
-            rate = 0.72;
-            pitch = gender === 'male' ? 0.80 : 1.12;
-        } else if (lessonsState.voiceMode === 'male') {
-            gender = 'male';
-            pitch = 0.76;
-            rate = 0.90;
-        } else if (lessonsState.voiceMode === 'female') {
+        // Always alternate clearly between Female (A) and Male (B) automatically!
+        let gender;
+        if (opts.role === 'A' || opts.gender === 'female') {
             gender = 'female';
-            pitch = 1.18;
-            rate = 0.94;
+        } else if (opts.role === 'B' || opts.gender === 'male') {
+            gender = 'male';
         } else {
-            // 'cast': alternate Female (A) & Male (B) clearly!
-            if (opts.role === 'A') gender = 'female';
-            else if (opts.role === 'B') gender = 'male';
-            else {
-                gender = lessonsState.voiceTurn % 2 === 0 ? 'female' : 'male';
-                lessonsState.voiceTurn++;
-            }
-            pitch = gender === 'male' ? 0.76 : 1.18;
-            rate = gender === 'male' ? 0.90 : 0.94;
+            gender = lessonsState.voiceTurn % 2 === 0 ? 'female' : 'male';
+            lessonsState.voiceTurn++;
         }
 
         const chosenVoice = pickJapaneseVoiceForGender(gender);
         if (chosenVoice) utt.voice = chosenVoice;
-        utt.pitch = typeof opts.pitch === 'number' ? opts.pitch : pitch;
-        utt.rate = typeof opts.rate === 'number' ? opts.rate : rate;
+
+        // Strong pitch & rate contrast so Male vs Female sound unmistakably distinct even on 1-voice devices
+        utt.pitch = typeof opts.pitch === 'number' ? opts.pitch : (gender === 'male' ? 0.62 : 1.32);
+        utt.rate = typeof opts.rate === 'number' ? opts.rate : (gender === 'male' ? 0.88 : 0.96);
 
         window.activeUtterances = window.activeUtterances || [];
         window.activeUtterances.push(utt);
@@ -202,17 +199,6 @@ function speakLsn(text, opts = {}) {
         };
         window.speechSynthesis.speak(utt);
     } catch (_) {}
-}
-
-function cycleVoiceMode() {
-    const idx = VOICE_MODES.indexOf(lessonsState.voiceMode);
-    lessonsState.voiceMode = VOICE_MODES[(idx + 1) % VOICE_MODES.length];
-    renderLessonsView();
-    const sample = lessonsState.voiceMode === 'male' ? 'こんにちは、健太です。'
-        : lessonsState.voiceMode === 'female' ? 'こんにちは、さくらです。'
-        : lessonsState.voiceMode === 'slow' ? 'ゆっくり、はなします。'
-        : 'よろしくおねがいします。';
-    speakLsn(sample);
 }
 
 function soundLsn(type) {
@@ -351,10 +337,13 @@ function prepareCurrentRound() {
     lessonsState.locked = false;
     if (r && r.type === 'sentence') {
         lessonsState.sbSelected = [];
+        lessonsState.sbSwapIdx = null;
+        lessonsState.sbDragIdx = null;
         lessonsState.sbPool = shuffleLsn(r.tokens.map((t, idx) => ({
             id: `${idx}_${t}`,
             text: t,
-            reading: (r.readings && r.readings[idx]) || t
+            reading: (r.readings && r.readings[idx]) || t,
+            colorIdx: idx % TILE_PALETTES.length
         })));
     }
 }
@@ -398,14 +387,103 @@ function setLessonNotesTab(tab) {
     renderLessonsView();
 }
 
-function renderJpWithReading(jp, reading, isSentence = false) {
-    if (!lessonsState.showFurigana || !reading || reading === jp) {
-        return `<span class="lsn-jp-plain">${escLsn(jp)}</span>`;
+const KANJI_RE = /[\u4E00-\u9FAF\u3400-\u4DBF々]+/;
+const KANJI_GLOBAL_RE = /([\u4E00-\u9FAF\u3400-\u4DBF々]+)/g;
+
+function kataToHira(str) {
+    return String(str || '').replace(/[\u30A1-\u30F6]/g, ch =>
+        String.fromCharCode(ch.charCodeAt(0) - 0x60)
+    );
+}
+
+/**
+ * Wraps ONLY kanji segments in <ruby>kanji<rt>reading</rt></ruby>.
+ * - Katakana-only & hiragana-only words get ZERO furigana.
+ * - Full sentences NEVER repeat the entire sentence in hiragana underneath!
+ * - Mixed katakana + kanji (e.g. インドから来ました。) keeps インド clean and adds <ruby> only on 来.
+ */
+function buildKanjiOnlyRuby(jp, reading) {
+    const text = String(jp || '');
+    if (!text || !lessonsState.showFurigana || !KANJI_RE.test(text)) {
+        return escLsn(text);
     }
-    if (isSentence) {
-        return `<span class="lsn-jp-plain">${escLsn(jp)}</span><div class="lsn-reading-sub">${escLsn(reading)}</div>`;
+    const read = String(reading || '').trim();
+    if (!read || read === text) {
+        return escLsn(text);
     }
-    return `<ruby class="lsn-ruby">${escLsn(jp)}<rt>${escLsn(reading)}</rt></ruby>`;
+
+    // Split text into alternating non-kanji / kanji tokens
+    const parts = [];
+    let last = 0;
+    KANJI_GLOBAL_RE.lastIndex = 0;
+    let m;
+    while ((m = KANJI_GLOBAL_RE.exec(text)) !== null) {
+        if (m.index > last) parts.push({ kanji: false, text: text.slice(last, m.index) });
+        parts.push({ kanji: true, text: m[0] });
+        last = m.index + m[0].length;
+    }
+    if (last < text.length) parts.push({ kanji: false, text: text.slice(last) });
+
+    // Normalize both sides (katakana -> hiragana) strictly for anchor matching
+    const normRead = kataToHira(read);
+    const matches = new Array(parts.length).fill(null);
+
+    // Greedily locate every non-kanji literal anchor in normRead in order
+    let cursor = 0;
+    let aligned = true;
+    for (let i = 0; i < parts.length; i++) {
+        if (parts[i].kanji) continue;
+        const anchor = kataToHira(parts[i].text);
+        if (!anchor) {
+            matches[i] = { start: cursor, end: cursor };
+            continue;
+        }
+        const idx = normRead.indexOf(anchor, cursor);
+        if (idx === -1) {
+            // Try matching anchor ignoring trailing punctuation differences (e.g. 。 vs empty)
+            const trimmed = anchor.replace(/[。、！？・「」…\s]/g, '');
+            if (!trimmed) {
+                matches[i] = { start: cursor, end: cursor };
+                continue;
+            }
+            const tIdx = normRead.indexOf(trimmed, cursor);
+            if (tIdx === -1) {
+                aligned = false;
+                break;
+            }
+            matches[i] = { start: tIdx, end: tIdx + trimmed.length };
+            cursor = tIdx + trimmed.length;
+        } else {
+            matches[i] = { start: idx, end: idx + anchor.length };
+            cursor = idx + anchor.length;
+        }
+    }
+
+    if (!aligned) {
+        // Safe clean fallback: never dump a repeated full-hiragana sentence
+        return escLsn(text);
+    }
+
+    let out = '';
+    for (let i = 0; i < parts.length; i++) {
+        if (!parts[i].kanji) {
+            out += escLsn(parts[i].text);
+            continue;
+        }
+        const prevEnd = i > 0 && matches[i - 1] ? matches[i - 1].end : 0;
+        const nextStart = i + 1 < parts.length && matches[i + 1] ? matches[i + 1].start : read.length;
+        const segRead = read.slice(prevEnd, nextStart).trim();
+        if (segRead && segRead !== parts[i].text) {
+            out += `<ruby class="lsn-ruby">${escLsn(parts[i].text)}<rt>${escLsn(segRead)}</rt></ruby>`;
+        } else {
+            out += escLsn(parts[i].text);
+        }
+    }
+    return out;
+}
+
+function renderJpWithReading(jp, reading) {
+    return buildKanjiOnlyRuby(jp, reading);
 }
 
 function renderLessonsView() {
@@ -545,18 +623,10 @@ function renderQuestView(root) {
 
     const total = lessonsState.rounds.length;
     const pctDone = Math.round((lessonsState.roundIdx / Math.max(1, total)) * 100);
-    const vMeta = VOICE_MODE_META[lessonsState.voiceMode] || VOICE_MODE_META.cast;
-
     const utilBar = `
         <div class="lga-linked-row">
             <button type="button" class="lga-util-chip ${lessonsState.showFurigana ? 'active' : ''}" onclick="toggleLessonFurigana()">
                 ${lessonsState.showFurigana ? 'あ ふりがな ON' : 'あ ふりがな OFF'}
-            </button>
-            <button type="button" class="lga-util-chip ${vMeta.cls}" onclick="cycleVoiceMode()">
-                ${vMeta.label}
-            </button>
-            <button type="button" class="lga-util-chip" onclick="restartCurrentLesson()" title="Restart from round 1">
-                ↺ Restart
             </button>
         </div>`;
 
@@ -642,27 +712,56 @@ function renderParticleRound(r) {
     `;
 }
 
+function renderTileStyle(colorIdx) {
+    const pal = TILE_PALETTES[(colorIdx || 0) % TILE_PALETTES.length];
+    return `background:${pal.bg};border-color:${pal.border};color:${pal.text};box-shadow:0 4px 0 ${pal.shadow};`;
+}
+
 function renderSentenceRound(r) {
     const builtHTML = lessonsState.sbSelected.length
-        ? lessonsState.sbSelected.map((tok, i) => `
-            <button type="button" class="lga-tile placed" onclick="removeSentenceTile(${i})">
-                ${renderJpWithReading(tok.text, tok.reading)}
-            </button>
-        `).join('')
-        : '<span class="lga-slot-placeholder">Tap the blocks below (reads each word aloud!)…</span>';
+        ? lessonsState.sbSelected.map((tok, i) => {
+            const isArmed = lessonsState.sbSwapIdx === i;
+            return `
+                <div class="lga-slate-wrap ${isArmed ? 'swap-armed' : ''}"
+                     draggable="true"
+                     ondragstart="onSlateDragStart(event, ${i})"
+                     ondragover="onSlateDragOver(event)"
+                     ondrop="onSlateDrop(event, ${i})"
+                     ondragend="onSlateDragEnd()">
+                    <button type="button" class="lga-tile slate ${isArmed ? 'swap-armed' : ''}"
+                            style="${renderTileStyle(tok.colorIdx)}"
+                            onclick="onPlacedTileTap(${i})">
+                        ${renderJpWithReading(tok.text, tok.reading)}
+                    </button>
+                    <button type="button" class="lga-slate-x" onclick="removeSentenceTile(${i})" aria-label="Remove">×</button>
+                </div>`;
+        }).join('')
+        : '<span class="lga-slot-placeholder">Tap colorful slates below in order…</span>';
+
+    const swapHint = lessonsState.sbSelected.length >= 2
+        ? (lessonsState.sbSwapIdx !== null
+            ? '🔄 Tap another slate to swap positions!'
+            : '💡 Tap two placed slates (or drag) to swap order · × to remove')
+        : '';
 
     const usedIds = new Set(lessonsState.sbSelected.map(t => t.id));
-    const poolHTML = lessonsState.sbPool.map(tok => `
-        <button type="button" class="lga-tile ${usedIds.has(tok.id) ? 'used' : ''}" ${usedIds.has(tok.id) ? 'disabled' : ''} onclick="pickSentenceTile('${escLsn(tok.id)}')">
-            ${renderJpWithReading(tok.text, tok.reading)}
-        </button>
-    `).join('');
+    const poolHTML = lessonsState.sbPool.map(tok => {
+        const isUsed = usedIds.has(tok.id);
+        return `
+            <button type="button" class="lga-tile slate ${isUsed ? 'used' : ''}"
+                    style="${isUsed ? '' : renderTileStyle(tok.colorIdx)}"
+                    ${isUsed ? 'disabled' : ''}
+                    onclick="pickSentenceTile('${escLsn(tok.id)}')">
+                ${renderJpWithReading(tok.text, tok.reading)}
+            </button>`;
+    }).join('');
 
     return `
         <div class="lga-card">
             <div class="lga-type-pill sentence">🧩 Sentence Builder</div>
             <div class="lga-sb-en">“${escLsn(r.en)}”</div>
             <div class="lga-sb-tray">${builtHTML}</div>
+            ${swapHint ? `<div class="lga-swap-hint">${swapHint}</div>` : ''}
             <div class="lga-sb-pool">${poolHTML}</div>
             <div class="lga-sb-actions">
                 <button type="button" class="lsn-sec-btn" onclick="clearSentenceTiles()">Clear</button>
@@ -784,18 +883,75 @@ function pickSentenceTile(id) {
     const tok = lessonsState.sbPool.find(t => t.id === id);
     if (!tok || lessonsState.sbSelected.some(t => t.id === id)) return;
     speakLsn(tok.reading || tok.text);
+    lessonsState.sbSwapIdx = null;
     lessonsState.sbSelected.push(tok);
     renderLessonsView();
 }
 
+function swapPlacedTiles(i, j) {
+    if (lessonsState.locked || i === j) return;
+    const arr = lessonsState.sbSelected;
+    if (i < 0 || j < 0 || i >= arr.length || j >= arr.length) return;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+    soundLsn('correct');
+    speakLsn(arr[j].reading || arr[j].text);
+    lessonsState.sbSwapIdx = null;
+    renderLessonsView();
+}
+
+function onPlacedTileTap(idx) {
+    if (lessonsState.locked) return;
+    if (lessonsState.sbSwapIdx === null) {
+        lessonsState.sbSwapIdx = idx;
+        const tok = lessonsState.sbSelected[idx];
+        if (tok) speakLsn(tok.reading || tok.text);
+        renderLessonsView();
+    } else if (lessonsState.sbSwapIdx === idx) {
+        lessonsState.sbSwapIdx = null;
+        renderLessonsView();
+    } else {
+        swapPlacedTiles(lessonsState.sbSwapIdx, idx);
+    }
+}
+
+function onSlateDragStart(e, idx) {
+    if (lessonsState.locked) return;
+    lessonsState.sbDragIdx = idx;
+    if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(idx));
+    }
+}
+
+function onSlateDragOver(e) {
+    e.preventDefault();
+}
+
+function onSlateDrop(e, targetIdx) {
+    e.preventDefault();
+    const fromIdx = lessonsState.sbDragIdx !== null
+        ? lessonsState.sbDragIdx
+        : parseInt(e.dataTransfer?.getData('text/plain') || '', 10);
+    lessonsState.sbDragIdx = null;
+    if (!isNaN(fromIdx) && fromIdx !== targetIdx) {
+        swapPlacedTiles(fromIdx, targetIdx);
+    }
+}
+
+function onSlateDragEnd() {
+    lessonsState.sbDragIdx = null;
+}
+
 function removeSentenceTile(idx) {
     if (lessonsState.locked) return;
+    lessonsState.sbSwapIdx = null;
     lessonsState.sbSelected.splice(idx, 1);
     renderLessonsView();
 }
 
 function clearSentenceTiles() {
     if (lessonsState.locked) return;
+    lessonsState.sbSwapIdx = null;
     lessonsState.sbSelected = [];
     renderLessonsView();
 }
@@ -807,7 +963,7 @@ function checkSentenceRound() {
     const target = r.tokens.join('');
     const ok = built === target;
     speakLsn(r.fullR || r.full, { role: 'B' });
-    finishRound(ok, `${ok ? '✓ Perfect!' : '✗ Correct order:'} <strong>${escLsn(r.full)}</strong><div class="lsn-reading-sub" style="color:inherit;opacity:0.85;">${escLsn(r.fullR || '')}</div>`);
+    finishRound(ok, `${ok ? '✓ Perfect!' : '✗ Correct order:'} <strong>${renderJpWithReading(r.full, r.fullR)}</strong>`);
 }
 
 function answerRoleplayRound(idx) {
@@ -942,8 +1098,8 @@ function playLessonDialogue(lessonId) {
         const gender = ln.speaker === 'B' ? 'male' : 'female';
         const v = pickJapaneseVoiceForGender(gender);
         if (v) u.voice = v;
-        u.rate = lessonsState.voiceMode === 'slow' ? 0.72 : (gender === 'male' ? 0.90 : 0.94);
-        u.pitch = gender === 'male' ? 0.76 : 1.18;
+        u.rate = gender === 'male' ? 0.88 : 0.96;
+        u.pitch = gender === 'male' ? 0.62 : 1.32;
         u.onend = () => { i++; setTimeout(next, 280); };
         u.onerror = () => { lessonsState.dialoguePlaying = false; };
         window.speechSynthesis.speak(u);
