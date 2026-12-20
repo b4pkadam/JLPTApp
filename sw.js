@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jlpt-app-cache-v18';
+const CACHE_NAME = 'jlpt-app-cache-v19';
 const ASSETS = [
   './',
   './index.html',
