@@ -1090,6 +1090,465 @@
             }
         }
 
+        /* ===== Standalone Verb Action Games ===== */
+        #verbGameScreen.active {
+            position: fixed;
+            inset: 0;
+            z-index: 905;
+            background: var(--bg-primary);
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .vg-shell {
+            max-width: 560px;
+            margin: 0 auto;
+            padding: 12px 12px 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-height: 100%;
+        }
+        .vg-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .vg-back-btn {
+            border: 1.5px solid rgba(128,128,128,0.28);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border-radius: 999px;
+            padding: 7px 13px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .vg-top-title {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--text-primary);
+        }
+        .vg-stat-pill {
+            background: var(--primary);
+            color: #fff;
+            font-size: 0.78rem;
+            font-weight: 800;
+            padding: 6px 11px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .vg-scene-tabs, .vg-mode-pills {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            padding-bottom: 2px;
+        }
+        .vg-scene-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+            border: 1.5px solid rgba(128,128,128,0.25);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border-radius: 999px;
+            padding: 7px 12px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .vg-scene-tab.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+        }
+        .vg-tab-check {
+            font-size: 0.7rem;
+            background: #16a34a;
+            color: #fff;
+            padding: 1px 5px;
+            border-radius: 999px;
+        }
+        .vg-prompt-card {
+            border-radius: 18px;
+            padding: 4px;
+            box-shadow: 0 10px 24px rgba(0,0,0,0.16);
+        }
+        .vg-prompt-glass {
+            border-radius: 15px;
+            padding: 12px 14px;
+            background: rgba(15, 23, 42, 0.74);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+        .vg-prompt-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .vg-step-chip {
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.18);
+            color: #fff;
+        }
+        .vg-particle-row { display: flex; gap: 5px; }
+        .vg-particle-pill {
+            font-size: 0.82rem;
+            font-weight: 900;
+            padding: 2px 9px;
+            border-radius: 999px;
+            border: 1.5px solid;
+        }
+        .vg-speak-btn {
+            border: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.22);
+            color: #fff;
+            font-size: 1rem;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .vg-verb-hero {
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .vg-verb-hero ruby {
+            font-size: 1.7rem;
+            font-weight: 900;
+        }
+        .vg-verb-hero rt {
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #fde68a;
+        }
+        .vg-verb-en {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: rgba(255,255,255,0.88);
+        }
+        .vg-prompt-sub {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.76rem;
+            color: rgba(255,255,255,0.9);
+        }
+        .vg-progress-track, .vg-timer-track {
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.22);
+            overflow: hidden;
+        }
+        .vg-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ade80, #facc15);
+            transition: width 0.25s ease;
+        }
+        .vg-timer-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #38bdf8, #34d399);
+            transition: width 0.16s linear;
+        }
+        .vg-timer-bar.urgent {
+            background: linear-gradient(90deg, #ef4444, #f97316);
+        }
+        .vg-example-line {
+            font-size: 0.78rem;
+            text-align: center;
+            color: rgba(255,255,255,0.92);
+            min-height: 20px;
+        }
+        .vg-fb-success { color: #16a34a; font-weight: 800; }
+        .vg-prompt-glass .vg-fb-success { color: #86efac; }
+        .vg-fb-error { color: #dc2626; font-weight: 800; }
+        .vg-prompt-glass .vg-fb-error { color: #fca5a5; }
+        .vg-object-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .vg-object-card {
+            position: relative;
+            background: var(--bg-card);
+            border: 2px solid rgba(128,128,128,0.18);
+            border-radius: 14px;
+            padding: 8px 4px 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            cursor: pointer;
+            transition: transform 0.14s ease, border-color 0.14s ease, opacity 0.2s ease;
+        }
+        .vg-object-card:active { transform: scale(0.94); }
+        .vg-object-card.found {
+            border-color: #22c55e;
+            background: rgba(34, 197, 94, 0.14);
+            opacity: 0.68;
+            cursor: default;
+        }
+        .vg-object-media {
+            width: 54px;
+            height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .vg-real-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .vg-emoji-art { font-size: 2rem; line-height: 1; }
+        .vg-object-jp {
+            font-size: 0.74rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            line-height: 1.15;
+            text-align: center;
+        }
+        .vg-object-en {
+            font-size: 0.62rem;
+            color: var(--text-secondary);
+            line-height: 1.1;
+            text-align: center;
+        }
+        .vg-found-badge {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #16a34a;
+            color: #fff;
+            font-size: 0.68rem;
+            font-weight: 900;
+            display: grid;
+            place-items: center;
+        }
+        @keyframes vgShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .vg-shake { animation: vgShake 0.28s ease; border-color: #ef4444 !important; }
+        /* Verb Rush */
+        .vg-rush-stage {
+            background: var(--bg-card);
+            border: 2px solid rgba(128,128,128,0.18);
+            border-radius: 20px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .vg-rush-stage .vg-timer-track { background: rgba(128,128,128,0.18); }
+        .vg-rush-stage .vg-step-chip { background: rgba(108,92,231,0.15); color: var(--primary); }
+        .vg-rush-stage .vg-speak-btn { background: var(--primary); }
+        .vg-rush-round-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .vg-form-badge {
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #fef3c7;
+            color: #92400e;
+        }
+        .vg-speech-bubble {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: linear-gradient(135deg, rgba(108,92,231,0.12), rgba(0,206,201,0.12));
+            border: 2px solid rgba(108,92,231,0.3);
+            border-radius: 18px;
+            padding: 14px 16px;
+        }
+        .vg-speech-main ruby {
+            font-size: 1.9rem;
+            font-weight: 900;
+            color: var(--text-primary);
+        }
+        .vg-speech-main rt { font-size: 0.7rem; color: var(--primary); }
+        .vg-rush-feedback {
+            text-align: center;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            min-height: 22px;
+        }
+        .vg-rush-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .vg-rush-card {
+            border: 2.5px solid;
+            border-radius: 18px;
+            padding: 16px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: transform 0.14s ease, box-shadow 0.14s ease;
+        }
+        .vg-rush-card:active { transform: scale(0.95); }
+        .vg-rush-card.correct { box-shadow: 0 0 0 4px #22c55e; }
+        .vg-rush-card.wrong { opacity: 0.52; filter: grayscale(0.5); }
+        .vg-rush-art.vg-emoji-art { font-size: 2.6rem; }
+        .vg-rush-en { font-size: 1.05rem; font-weight: 900; text-transform: capitalize; }
+        .vg-rush-dict { font-size: 0.82rem; font-weight: 700; color: #334155; }
+        /* Switch Lab */
+        .vg-switch-card {
+            background: var(--bg-card);
+            border: 2px solid rgba(128,128,128,0.18);
+            border-radius: 20px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .vg-switch-index {
+            text-align: center;
+            font-size: 0.76rem;
+            font-weight: 800;
+            color: var(--text-secondary);
+        }
+        .vg-switch-stage {
+            border-radius: 16px;
+            padding: 18px 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            transition: background 0.25s ease;
+        }
+        .vg-switch-stage.is-trans { background: linear-gradient(135deg, #dbeafe, #eff6ff); border: 2px solid #93c5fd; }
+        .vg-switch-stage.is-intrans { background: linear-gradient(135deg, #f3e8ff, #faf5ff); border: 2px solid #d8b4fe; }
+        .vg-switch-actor-pill {
+            color: #fff;
+            font-size: 0.78rem;
+            font-weight: 800;
+            padding: 4px 12px;
+            border-radius: 999px;
+        }
+        .vg-switch-visual {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 2.5rem;
+        }
+        .vg-switch-arrow { font-size: 1.8rem; color: #475569; font-weight: 900; }
+        .vg-switch-noun { font-size: 1.15rem; font-weight: 900; color: #0f172a; }
+        .vg-switch-noun small { font-size: 0.8rem; color: #475569; margin-left: 6px; font-weight: 600; }
+        .vg-switch-toggle-row {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .vg-switch-btn {
+            border: 2.5px solid rgba(128,128,128,0.22);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border-radius: 14px;
+            padding: 12px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            cursor: pointer;
+        }
+        .vg-switch-btn strong { font-size: 1.25rem; font-weight: 900; }
+        .vg-switch-btn small { font-size: 0.72rem; color: var(--text-secondary); }
+        .vg-sb-tag { font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(128,128,128,0.16); }
+        .vg-switch-btn.trans.active { border-color: #2563eb; background: rgba(37,99,235,0.12); }
+        .vg-switch-btn.intrans.active { border-color: #7c3aed; background: rgba(124,58,237,0.12); }
+        .vg-switch-btn.correct { border-color: #16a34a !important; background: rgba(22,163,74,0.14) !important; }
+        .vg-switch-btn.wrong { border-color: #dc2626 !important; background: rgba(220,38,38,0.14) !important; }
+        .vg-switch-sentence {
+            position: relative;
+            background: var(--bg-secondary);
+            border-radius: 14px;
+            padding: 12px 50px 12px 14px;
+        }
+        .vg-switch-sentence .vg-speak-btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: var(--primary); }
+        .vg-switch-jp { font-size: 1.15rem; font-weight: 800; color: var(--text-primary); }
+        .vg-switch-en { font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px; }
+        .vg-switch-quiz-prompt { text-align: center; font-size: 0.84rem; font-weight: 700; color: var(--text-secondary); }
+        .vg-switch-nav, .vg-summary-actions { display: flex; gap: 10px; justify-content: center; }
+        .vg-btn-primary {
+            flex: 1;
+            border: none;
+            border-radius: 12px;
+            padding: 11px 16px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: #fff;
+            font-weight: 800;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        .vg-btn-secondary {
+            border: 1.5px solid rgba(128,128,128,0.3);
+            border-radius: 12px;
+            padding: 11px 16px;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            font-weight: 700;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+        .vg-summary-card {
+            background: var(--bg-card);
+            border: 2px solid rgba(128,128,128,0.18);
+            border-radius: 22px;
+            padding: 28px 18px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .vg-summary-icon { font-size: 3rem; }
+        .vg-summary-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        .vg-summary-metrics > div {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 10px 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .vg-summary-metrics strong { font-size: 1.2rem; color: var(--primary); }
+        .vg-summary-metrics span { font-size: 0.72rem; color: var(--text-secondary); }
+        @media (max-width: 420px) {
+            .vg-object-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+            .vg-object-media { width: 44px; height: 44px; }
+        }
+
         /* ===== Isometric Room Collector Game ===== */
         #vocabSortScreen.active {
             position: fixed;
@@ -2258,6 +2717,28 @@
                 </div>
             </div>
 
+            <div class="section-title">🎬 Verb Action Games (動詞ゲーム)</div>
+            <div class="menu-grid">
+                <div class="menu-card" onclick="startActionMatcherGame('kitchen_verbs')">
+                    <span class="menu-card-badge" style="background:#0ea5e9">NEW</span>
+                    <div class="menu-card-icon">🎬</div>
+                    <div class="menu-card-title">Action Matcher (動詞アクション)</div>
+                    <div class="menu-card-desc">Match verbs & particles to real objects</div>
+                </div>
+                <div class="menu-card" onclick="startVerbRushGame()">
+                    <span class="menu-card-badge" style="background:#f97316">NEW</span>
+                    <div class="menu-card-icon">⚡</div>
+                    <div class="menu-card-title">Verb Rush (動詞ラッシュ)</div>
+                    <div class="menu-card-desc">Fast ます・て・ない・たい form quiz</div>
+                </div>
+                <div class="menu-card" onclick="startSwitchLabGame('explore')">
+                    <span class="menu-card-badge" style="background:#7c3aed">NEW</span>
+                    <div class="menu-card-icon">🔄</div>
+                    <div class="menu-card-title">Switch Lab (自他動詞ラボ)</div>
+                    <div class="menu-card-desc">Compare 他動詞 (を) vs 自動詞 (が)</div>
+                </div>
+            </div>
+
             <div class="section-title">📖 Grammar (文法)</div>
             <div class="menu-grid">
                 <div class="menu-card" onclick="startGame('particles', 'grammar')">
@@ -2552,6 +3033,11 @@
                 </footer>
             </div>
             </div>
+        </div>
+
+        <!-- Standalone Verb Action Games Screen -->
+        <div class="screen" id="verbGameScreen">
+            <div class="vg-shell" id="verbGameBody"></div>
         </div>
 
         <!-- Wide Panoramic Room Collector Game Screen -->
@@ -2956,6 +3442,8 @@
     <script src="vocabLocationsData.js"></script>
     <script src="vocabUniqueBank.js"></script>
     <script src="vocabRoomGame.js"></script>
+    <script src="verbGamesData.js"></script>
+    <script src="verbGames.js"></script>
     <script>
         // ===== DATA =====
         const hiraganaData = [
@@ -4579,6 +5067,9 @@
             }
             if (typeof vocabPileState !== 'undefined' && screenId !== 'vocabSortScreen') {
                 clearInterval(vocabPileState.timerInterval);
+            }
+            if (typeof stopVerbGamesTimers === 'function' && screenId !== 'verbGameScreen') {
+                stopVerbGamesTimers();
             }
         }
 

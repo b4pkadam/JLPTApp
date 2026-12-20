@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jlpt-app-cache-v15';
+const CACHE_NAME = 'jlpt-app-cache-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,8 @@ const ASSETS = [
   './vocabLocationsData.js',
   './vocabUniqueBank.js',
   './vocabRoomGame.js',
+  './verbGamesData.js',
+  './verbGames.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'
