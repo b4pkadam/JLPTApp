@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jlpt-app-cache-v13';
+const CACHE_NAME = 'jlpt-app-cache-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -21,33 +21,77 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    })
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : null))
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', (event) => {
-  const reqUrl = event.request.url;
-  const isRoomImage = /room-[a-z0-9-]+-wide\.jpg|items\/[a-z0-9_-]+\/[a-z0-9_-]+\.(png|webp|jpg)/i.test(reqUrl);
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
 
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const reqUrl = req.url;
+  const isVersionManifest = /\/version\.json(\?.*)?$/i.test(reqUrl);
+  const isSwFile = /\/sw\.js(\?.*)?$/i.test(reqUrl);
+
+  // Never serve version metadata or sw.js from cache so APK/PWA update checks always see GitHub Pages changes
+  if (isVersionManifest || isSwFile) {
+    event.respondWith(
+      fetch(req, { cache: 'no-store' }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  const isHeavyStaticAsset = /room-[a-z0-9-]+-wide\.jpg|items\/[a-z0-9_-]+\/[a-z0-9_-]+\.(png|webp|jpg)|icon-(192|512)\.png/i.test(reqUrl);
+
+  // Heavy images: cache-first with runtime caching for fast mobile loading
+  if (isHeavyStaticAsset) {
+    event.respondWith(
+      caches.match(req).then((cachedResponse) => {
+        if (cachedResponse) return cachedResponse;
+        return fetch(req).then((networkResponse) => {
+          if (networkResponse && networkResponse.ok) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return networkResponse;
+        });
+      })
+    );
+    return;
+  }
+
+  // App shell (HTML/JS/manifest): network-first so updates arrive reliably, with offline cache fallback
+  const isAppShell =
+    req.mode === 'navigate' ||
+    /\.(html|js|css|json)(\?.*)?$/i.test(reqUrl);
+
+  if (isAppShell) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.ok) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Default: cache with network fallback
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) return cachedResponse;
-      return fetch(event.request).then((networkResponse) => {
-        // Runtime cache-on-demand for 60+ high-res room backgrounds so install stays fast
-        if (isRoomImage && networkResponse && networkResponse.ok) {
-          const clone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return networkResponse;
-      });
-    })
+    caches.match(req).then((cachedResponse) => cachedResponse || fetch(req))
   );
 });

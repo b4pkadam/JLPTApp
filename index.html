@@ -6497,15 +6497,228 @@
             }
         };
 
-        // Register Service Worker
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js')
-                    .then(reg => console.log('Service Worker registered successfully:', reg.scope))
-                    .catch(err => console.error('Service Worker registration failed:', err));
+        // Register Service Worker & Auto-Update Notification System (APK / TWA / WebView / PWA)
+        (function initAppUpdateSystem() {
+            const VERSION_STORAGE_KEY = 'jlptAppInstalledVersion';
+            const CHECK_INTERVAL_MS = 15 * 60 * 1000; // Check every 15 minutes while open
+            let swRegistration = null;
+            let waitingWorker = null;
+            let pendingVersionInfo = null;
+            let isRefreshing = false;
+            let bannerDismissedForVersion = null;
+            let lastCheckAt = 0;
+
+            function getBanner() {
+                return document.getElementById('appUpdateBanner');
+            }
+
+            function maybeShowSystemNotification(info) {
+                if (!('Notification' in window) || Notification.permission !== 'granted') return;
+                const title = 'JLPT App Update Available';
+                const body = (info && info.notes) || 'Tap to reload and get the latest updates.';
+                try {
+                    if (swRegistration && swRegistration.showNotification) {
+                        swRegistration.showNotification(title, {
+                            body,
+                            icon: './icon-192.png',
+                            badge: './icon-192.png',
+                            tag: 'jlpt-app-update',
+                            renotify: true
+                        });
+                    }
+                } catch (_) {
+                    // Ignore OS notification errors on restricted WebViews
+                }
+            }
+
+            function showUpdateBanner(info) {
+                const versionKey = (info && info.version) || 'sw-update';
+                if (bannerDismissedForVersion === versionKey) return;
+
+                pendingVersionInfo = info || pendingVersionInfo;
+                const banner = getBanner();
+                if (!banner) return;
+
+                const badgeEl = document.getElementById('appUpdateVersionBadge');
+                const msgEl = document.getElementById('appUpdateMessage');
+                if (badgeEl) {
+                    badgeEl.textContent = info && info.commit && info.commit !== 'local'
+                        ? `#${info.runNumber || info.commit}`
+                        : 'NEW';
+                }
+                if (msgEl) {
+                    msgEl.textContent = (info && info.notes)
+                        || 'A newer version was published on GitHub Pages. Tap Update Now to load it.';
+                }
+
+                banner.style.transform = 'translate(-50%, 0)';
+                maybeShowSystemNotification(info);
+            }
+
+            window.dismissAppUpdate = function() {
+                const banner = getBanner();
+                if (banner) {
+                    banner.style.transform = 'translate(-50%, -150%)';
+                }
+                bannerDismissedForVersion = (pendingVersionInfo && pendingVersionInfo.version) || 'sw-update';
+            };
+
+            window.applyAppUpdate = async function() {
+                const btn = document.getElementById('appUpdateNowBtn');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = 'Updating...';
+                }
+
+                try {
+                    if (pendingVersionInfo && pendingVersionInfo.version) {
+                        localStorage.setItem(VERSION_STORAGE_KEY, pendingVersionInfo.version);
+                    }
+                    // Clear stale app-shell caches so WebViews and APKs fetch fresh files immediately
+                    if ('caches' in window) {
+                        const keys = await caches.keys();
+                        await Promise.all(keys.map(k => caches.delete(k)));
+                    }
+                    if (waitingWorker) {
+                        waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+                        // Fallback reload in case controllerchange doesn't fire quickly on WebView
+                        setTimeout(() => {
+                            if (!isRefreshing) {
+                                isRefreshing = true;
+                                window.location.reload();
+                            }
+                        }, 1500);
+                        return;
+                    }
+                    if (swRegistration) {
+                        await swRegistration.update().catch(() => {});
+                    }
+                } catch (_) {
+                    // Proceed to reload even if cache cleanup fails
+                }
+
+                if (!isRefreshing) {
+                    isRefreshing = true;
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('v', Date.now().toString());
+                    window.location.replace(url.toString());
+                }
+            };
+
+            // Clean up temporary cache-buster query param after an update reload
+            try {
+                if (window.location.protocol !== 'file:' && window.location.search.includes('v=')) {
+                    const cleanUrl = new URL(window.location.href);
+                    cleanUrl.searchParams.delete('v');
+                    window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+                }
+            } catch (_) {}
+
+            async function checkRemoteVersion() {
+                if (window.location.protocol === 'file:' || !navigator.onLine) return;
+                try {
+                    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+                    if (!res.ok) return;
+                    const info = await res.json();
+                    if (!info || !info.version) return;
+
+                    const saved = localStorage.getItem(VERSION_STORAGE_KEY);
+                    if (!saved) {
+                        // First load on this device — record current version silently
+                        localStorage.setItem(VERSION_STORAGE_KEY, info.version);
+                        return;
+                    }
+                    if (saved !== info.version) {
+                        showUpdateBanner(info);
+                    }
+                } catch (_) {
+                    // Offline or transient network failure — ignore silently
+                }
+            }
+
+            function runUpdateCheck(force) {
+                const now = Date.now();
+                if (!force && now - lastCheckAt < 30000) return;
+                lastCheckAt = now;
+                if (swRegistration && navigator.onLine) {
+                    swRegistration.update().catch(() => {});
+                }
+                checkRemoteVersion();
+            }
+
+            window.checkForAppUpdate = function() {
+                bannerDismissedForVersion = null;
+                runUpdateCheck(true);
+            };
+
+            // Register Service Worker on http/https origins only
+            if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+                navigator.serviceWorker.addEventListener('controllerchange', () => {
+                    if (isRefreshing) return;
+                    // Reload only when triggered by user clicking "Update Now" (avoid mid-quiz disruption)
+                    if (pendingVersionInfo && document.getElementById('appUpdateNowBtn')?.disabled) {
+                        isRefreshing = true;
+                        window.location.reload();
+                    }
+                });
+
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+                        .then(reg => {
+                            swRegistration = reg;
+                            console.log('Service Worker registered successfully:', reg.scope);
+
+                            if (reg.waiting && navigator.serviceWorker.controller) {
+                                waitingWorker = reg.waiting;
+                                checkRemoteVersion().finally(() => showUpdateBanner(pendingVersionInfo || { version: 'sw-update' }));
+                            }
+
+                            reg.addEventListener('updatefound', () => {
+                                const newWorker = reg.installing;
+                                if (!newWorker) return;
+                                newWorker.addEventListener('statechange', () => {
+                                    if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                                        waitingWorker = newWorker;
+                                        checkRemoteVersion().finally(() => showUpdateBanner(pendingVersionInfo || { version: 'sw-update' }));
+                                    }
+                                });
+                            });
+
+                            runUpdateCheck(true);
+                        })
+                        .catch(err => console.error('Service Worker registration failed:', err));
+                });
+            } else {
+                window.addEventListener('load', () => runUpdateCheck(true));
+            }
+
+            // Re-check automatically when returning to the APK from background or unlocking phone
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') runUpdateCheck(false);
             });
-        }
+            window.addEventListener('focus', () => runUpdateCheck(false));
+            window.addEventListener('online', () => runUpdateCheck(true));
+            setInterval(() => runUpdateCheck(false), CHECK_INTERVAL_MS);
+        })();
     </script>
+
+    <!-- App Update Notification Banner (shown on APK/PWA/Browser when GitHub Pages deploys a new version) -->
+    <div id="appUpdateBanner" role="status" aria-live="polite" style="position: fixed; top: 14px; left: 50%; transform: translate(-50%, -150%); width: calc(100% - 24px); max-width: 440px; background: var(--bg-card); border: 2px solid var(--primary); box-shadow: 0 12px 32px rgba(0,0,0,0.32); padding: 14px 16px; border-radius: 16px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275); font-family: system-ui, -apple-system, sans-serif;">
+        <div style="display: flex; align-items: flex-start; gap: 10px;">
+            <div style="font-size: 1.5rem; line-height: 1;">🆕</div>
+            <div style="flex: 1; min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <h4 style="margin: 0; font-size: 0.96rem; font-weight: 800; color: var(--text-primary);">Update Available</h4>
+                    <span id="appUpdateVersionBadge" style="font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(108, 92, 231, 0.16); color: var(--primary);">NEW</span>
+                </div>
+                <p id="appUpdateMessage" style="margin: 3px 0 0 0; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.35;">A new version is ready with the latest improvements.</p>
+            </div>
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+            <button type="button" onclick="dismissAppUpdate()" style="background: transparent; border: 1px solid rgba(128,128,128,0.28); color: var(--text-secondary); padding: 7px 14px; font-size: 0.8rem; font-weight: 600; cursor: pointer; border-radius: 9px;">Later</button>
+            <button type="button" id="appUpdateNowBtn" onclick="applyAppUpdate()" style="background: linear-gradient(135deg, var(--primary), var(--primary-dark)); border: none; color: white; padding: 7px 16px; font-size: 0.8rem; font-weight: 700; cursor: pointer; border-radius: 9px; box-shadow: 0 4px 12px rgba(108, 92, 231, 0.3);">Update Now</button>
+        </div>
+    </div>
 
     <!-- PWA Install Prompt Banner -->
     <div id="pwaInstallBanner" style="position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 150%); width: calc(100% - 32px); max-width: 450px; background: var(--bg-card); border: 1px solid rgba(128,128,128,0.2); box-shadow: 0 10px 30px rgba(0,0,0,0.15); padding: 18px; border-radius: 16px; z-index: 9999; display: flex; flex-direction: column; gap: 12px; transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); font-family: system-ui, -apple-system, sans-serif;">

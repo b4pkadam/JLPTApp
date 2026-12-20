@@ -35,6 +35,54 @@ jobs:
         with:
           source: ./
           destination: ./_site
+      - name: Stamp unique build version for APK/PWA update notifications
+        env:
+          BUILD_SHA: ${{ github.sha }}
+          BUILD_RUN: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from datetime import datetime, timezone
+
+          short_sha = os.environ["BUILD_SHA"][:7]
+          run_num = os.environ["BUILD_RUN"]
+          now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          build_ver = f"build-{run_num}-{short_sha}"
+
+          # Update _site/version.json while keeping human-friendly release notes
+          vj_path = "_site/version.json"
+          data = {}
+          if os.path.exists(vj_path):
+              try:
+                  with open(vj_path, "r", encoding="utf-8") as f:
+                      data = json.load(f)
+              except Exception:
+                  data = {}
+          data["version"] = build_ver
+          data["commit"] = short_sha
+          data["runNumber"] = int(run_num) if run_num.isdigit() else run_num
+          data["updatedAt"] = now_iso
+          data.setdefault("notes", "A new version with the latest improvements is ready.")
+          with open(vj_path, "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+
+          # Update _site/sw.js cache name so every deploy triggers Service Worker update on installed APKs
+          sw_path = "_site/sw.js"
+          if os.path.exists(sw_path):
+              with open(sw_path, "r", encoding="utf-8") as f:
+                  sw = f.read()
+              sw_new = re.sub(
+                  r"const CACHE_NAME = '[^']+';",
+                  f"const CACHE_NAME = 'jlpt-app-cache-{build_ver}';",
+                  sw,
+                  count=1
+              )
+              with open(sw_path, "w", encoding="utf-8") as f:
+                  f.write(sw_new)
+
+          print(f"Stamped GitHub Pages build: {build_ver} ({now_iso})")
+          PY
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 
