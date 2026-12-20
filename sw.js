@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jlpt-app-cache-v10';
+const CACHE_NAME = 'jlpt-app-cache-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -35,7 +35,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const reqUrl = event.request.url;
-  const isRoomImage = /room-[a-z0-9-]+-wide\.jpg/i.test(reqUrl);
+  const isRoomImage = /room-[a-z0-9-]+-wide\.jpg|items\/[a-z0-9_-]+\/[a-z0-9_-]+\.(png|webp|jpg)/i.test(reqUrl);
 
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {

@@ -39,6 +39,13 @@ function getPropSVG(itemOrKey) {
             || (typeof VOCAB_PROP_CATALOG !== 'undefined' && VOCAB_PROP_CATALOG[itemOrKey])
             || { key: String(itemOrKey), shape: String(itemOrKey), color: '#60a5fa', accent: '#1e3a8a', label: '' };
 
+    // Use real illustrated/photorealistic PNG sprite whenever available, falling back cleanly to vector art
+    if (item.img) {
+        const alt = escapeSvgText(item.english || item.char || '');
+        const safeSrc = escapeSvgText(item.img);
+        return `<img class="prop-real-img" src="${safeSrc}" alt="${alt}" draggable="false" decoding="async">`;
+    }
+
     const cacheKey = `${item.key}|${item.shape}|${item.color}|${item.accent}|${item.label || ''}`;
     if (svgPropCache[cacheKey]) return svgPropCache[cacheKey];
 
