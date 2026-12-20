@@ -15,13 +15,15 @@
                 { before: '私', beforeR: 'わたし', after: '学生です。', afterR: 'がくせいです。', answer: 'は', options: ['は', 'を', 'へ', 'で'], en: 'I am a student.', explain: 'は (wa) marks the topic of the sentence.' },
                 { before: 'ユナさん', beforeR: 'ゆなさん', after: 'エンジニアです。', afterR: 'えんじにあです。', answer: 'も', options: ['は', 'も', 'の', 'か'], en: 'Yuna is also an engineer.', explain: 'も means "also / too" and replaces は.' },
                 { before: 'さくら病院', beforeR: 'さくらびょういん', after: '医者です。', afterR: 'いしゃです。', answer: 'の', options: ['は', 'も', 'の', 'か'], en: 'A doctor at Sakura Hospital.', explain: 'の links an organization to a person or role.' },
-                { before: 'ケンさんは学生です', beforeR: 'けんさんはがくせいです', after: '。', afterR: '', answer: 'か', options: ['は', 'も', 'の', 'か'], en: 'Is Ken a student?', explain: 'か turns a polite statement into a question.' }
+                { before: 'ケンさんは学生です', beforeR: 'けんさんはがくせいです', after: '。', afterR: '', answer: 'か', options: ['は', 'も', 'の', 'か'], en: 'Is Ken a student?', explain: 'か turns a polite statement into a question.' },
+                { before: '私は医者', beforeR: 'わたしはいしゃ', after: 'ありません。', afterR: 'ありません。', answer: 'じゃ', options: ['じゃ', 'は', 'も', 'の'], en: 'I am not a doctor.', explain: 'じゃありません is the polite negative ending for nouns.' }
             ],
             sentences: [
                 { en: 'I am a student.', tokens: ['私', 'は', '学生', 'です'], readings: ['わたし', 'は', 'がくせい', 'です'], full: '私は学生です。', fullR: 'わたしはがくせいです。' },
                 { en: 'I am not a doctor.', tokens: ['私', 'は', '医者', 'じゃありません'], readings: ['わたし', 'は', 'いしゃ', 'じゃありません'], full: '私は医者じゃありません。', fullR: 'わたしはいしゃじゃありません。' },
                 { en: 'Ken is also a student.', tokens: ['ケンさん', 'も', '学生', 'です'], readings: ['けんさん', 'も', 'がくせい', 'です'], full: 'ケンさんも学生です。', fullR: 'けんさんもがくせいです。' },
-                { en: 'Who is that person? (polite)', tokens: ['あの方', 'は', 'どなた', 'ですか'], readings: ['あのかた', 'は', 'どなた', 'ですか'], full: 'あの方はどなたですか。', fullR: 'あのかたはどなたですか。' }
+                { en: 'Who is that person? (polite)', tokens: ['あの方', 'は', 'どなた', 'ですか'], readings: ['あのかた', 'は', 'どなた', 'ですか'], full: 'あの方はどなたですか。', fullR: 'あのかたはどなたですか。' },
+                { en: 'I am a student at Tokyo University.', tokens: ['私は', '東京大学の', '学生', 'です'], readings: ['わたしは', 'とうきょうだいがくの', 'がくせい', 'です'], full: '私は東京大学の学生です。', fullR: 'わたしはとうきょうだいがくのがくせいです。' }
             ],
             roleplay: [
                 { speaker: 'はじめまして。田中です。', reading: 'はじめまして。たなかです。', options: ['よろしくお願いします。', '医者じゃありません。', 'おいくつですか。', '病院です。'], optReadings: ['よろしくおねがいします。', 'いしゃじゃありません。', 'おいくつですか。', 'びょういんです。'], answer: 0, en: 'Nice to meet you. I am Tanaka.' },
@@ -84,7 +86,8 @@
                 { before: '毎朝六時', beforeR: 'まいあさろくじ', after: '起きます。', afterR: 'おきます。', answer: 'に', options: ['に', 'で', 'を', 'から'], en: 'I wake up at 6 every morning.', explain: 'Use に with specific clock times.' },
                 { before: '銀行は九時', beforeR: 'ぎんこうはくじ', after: '三時までです。', afterR: 'さんじまでです。', answer: 'から', options: ['に', 'から', 'まで', 'を'], en: 'The bank is open from 9 to 3.', explain: 'から marks the starting time.' },
                 { before: '九時から五時', beforeR: 'くじからごじ', after: '働きます。', afterR: 'はたらきます。', answer: 'まで', options: ['に', 'から', 'まで', 'で'], en: 'I work from 9 until 5.', explain: 'まで marks the ending time.' },
-                { before: '日曜日', beforeR: 'にちようび', after: '休みます。', afterR: 'やすみます。', answer: 'に', options: ['に', 'で', 'を', 'へ'], en: 'I rest on Sunday.', explain: 'Use に with days of the week.' }
+                { before: '日曜日', beforeR: 'にちようび', after: '休みます。', afterR: 'やすみます。', answer: 'に', options: ['に', 'で', 'を', 'へ'], en: 'I rest on Sunday.', explain: 'Use に with days of the week.' },
+                { before: '毎晩十一時', beforeR: 'まいばんじゅういちじ', after: '寝ます。', afterR: 'ねます。', answer: 'に', options: ['に', 'から', 'まで', 'で'], en: 'I sleep at 11 every night.', explain: 'Use に with exact clock times.' }
             ],
             sentences: [
                 { en: 'It is 7:30 now.', tokens: ['今、', '七時半', 'です'], readings: ['いま、', 'しちじはん', 'です'], full: '今、七時半です。', fullR: 'いま、しちじはんです。' },
@@ -108,7 +111,8 @@
                 { before: '明日、京都', beforeR: 'あした、きょうと', after: '行きます。', afterR: 'いきます。', answer: 'へ', options: ['へ', 'で', 'を', 'と'], en: 'Tomorrow I go to Kyoto.', explain: 'へ (e) marks the destination of motion.' },
                 { before: '新幹線', beforeR: 'しんかんせん', after: '大阪へ行きます。', afterR: 'おおさかへいきます。', answer: 'で', options: ['へ', 'で', 'に', 'と'], en: 'I go to Osaka by bullet train.', explain: 'で marks the means of transport.' },
                 { before: '家族', beforeR: 'かぞく', after: '日本へ来ました。', afterR: 'にほんへきました。', answer: 'と', options: ['へ', 'で', 'と', 'の'], en: 'I came to Japan with my family.', explain: 'と marks a companion ("with").' },
-                { before: '何', beforeR: 'なん', after: '学校へ行きますか。', afterR: 'がっこうへいきますか。', answer: 'で', options: ['に', 'で', 'へ', 'を'], en: 'How do you go to school?', explain: '何で (なんで) asks "by what transport?"' }
+                { before: '何', beforeR: 'なん', after: '学校へ行きますか。', afterR: 'がっこうへいきますか。', answer: 'で', options: ['に', 'で', 'へ', 'を'], en: 'How do you go to school?', explain: '何で (なんで) asks "by what transport?"' },
+                { before: 'どこ', beforeR: 'どこ', after: '行きませんでした。', afterR: 'いきませんでした。', answer: 'も', options: ['も', 'へ', 'で', 'と'], en: 'I did not go anywhere.', explain: 'どこも + negative means "nowhere / not anywhere."' }
             ],
             sentences: [
                 { en: 'I go to the station on foot.', tokens: ['駅まで', '歩いて', '行きます'], readings: ['えきまで', 'あるいて', 'いきます'], full: '駅まで歩いて行きます。', fullR: 'えきまであるいていきます。' },

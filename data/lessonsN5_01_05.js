@@ -33,7 +33,8 @@ window.JLPT_LESSONS_CATALOG = [
     { id: 22, level: 'n5', titleEn: 'Noun Modification', titleJp: 'これは〜本です', ready: false },
     { id: 23, level: 'n5', titleEn: 'Time Clauses', titleJp: 'とき・と', ready: false },
     { id: 24, level: 'n5', titleEn: 'Favors & Perspective', titleJp: 'てあげる・もらう・くれる', ready: false },
-    { id: 25, level: 'n5', titleEn: 'Conditionals', titleJp: 'たら・ても', ready: false }
+    { id: 25, level: 'n5', titleEn: 'Conditionals', titleJp: 'たら・ても', ready: false },
+    { id: 26, level: 'n4', titleEn: 'Explanations & Requests', titleJp: 'どうしたんですか', ready: true }
 ];
 
 window.JLPT_LESSONS_DATA = window.JLPT_LESSONS_DATA || {};

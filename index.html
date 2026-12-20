@@ -1537,6 +1537,13 @@
             cursor: pointer;
         }
         .lga-util-chip.active { border-color: var(--primary); background: rgba(108,92,231,0.12); color: var(--primary); }
+        .zz-play-tag.resume { background: #0ea5e9; animation: none; white-space: nowrap; }
+        .zz-play-tag.n4 { background: #0284c7; animation: none; }
+        .zz-node.ready.n4node { background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%); }
+        .lga-util-chip.female { border-color: #ec4899; background: rgba(236,72,153,0.12); color: #be185d; }
+        .lga-util-chip.male { border-color: #2563eb; background: rgba(37,99,235,0.12); color: #1d4ed8; }
+        [data-theme="dark"] .lga-util-chip.female { color: #f9a8d4; }
+        [data-theme="dark"] .lga-util-chip.male { color: #93c5fd; }
         .lga-util-chip.slow { border-color: #f59e0b; background: rgba(245,158,11,0.15); color: #b45309; }
         [data-theme="dark"] .lga-util-chip.slow { color: #fcd34d; }
         .lga-tile ruby rt { font-size: 0.6rem; color: var(--primary); font-weight: 700; }
@@ -3339,9 +3346,9 @@
             <div class="menu-grid">
                 <div class="menu-card" onclick="openLessonsScreen()">
                     <span class="menu-card-badge" style="background:#16a34a">GAME</span>
-                    <div class="menu-card-icon">🎮</div>
-                    <div class="menu-card-title">N5 Lesson Arcade (L1–L25)</div>
-                    <div class="menu-card-desc">L1–L5 live: Match, Particles, Sentences &amp; Roleplay</div>
+                    <div class="menu-card-icon">🗾</div>
+                    <div class="menu-card-title">N5 &amp; N4 Lesson Arcade</div>
+                    <div class="menu-card-desc">Zigzag path • L1–L5 &amp; L26 • All words &amp; grammar</div>
                 </div>
             </div>
 
@@ -4135,6 +4142,7 @@
     <script src="verbGames.js"></script>
     <script src="data/lessonsN5_01_05.js"></script>
     <script src="data/lessonsN5_01_05_games.js"></script>
+    <script src="data/lessonsN4_26.js"></script>
     <script src="lessonsEngine.js"></script>
     <script>
         // ===== DATA =====

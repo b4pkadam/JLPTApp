@@ -1,12 +1,12 @@
 /**
- * N5 Lesson Arcade Engine — Game-Type Minna no Nihongo Lessons
+ * N5 & N4 Lesson Arcade Engine — Game-Type Minna no Nihongo Lessons
  * Features:
- *   - Curved SVG Zigzag Learning Path (L1–L25) with progress road, landmarks, stars & PLAY halo.
- *   - Multi-voice Japanese TTS Cast (alternates all installed ja-JP voices + distinct pitch/rate
- *     profiles for Speaker A / B / Teacher / Slow mode).
- *   - Full Hiragana/Furigana support across ALL 4 question types + top-bar toggle.
- *   - Sentence Builder reads each Japanese word aloud the instant you tap its tile!
- *   - Compact 📖 Notes drawer with Words (ます/dict side-by-side) · Grammar · Dialogue (Play All).
+ *   - Full live localStorage progress saving on EVERY round (resume mid-lesson anytime!).
+ *   - Dynamic ALL-word + ALL-grammar round builder (NO hard 16-question cap!).
+ *   - Clean distraction-free quest screen (no external game links inside lessons).
+ *   - Male / Female / Cast / Slow multi-voice Japanese TTS engine.
+ *   - Curved SVG Zigzag Learning Path (L1–L25 N5 + L26 N4 Start!).
+ *   - Full Hiragana/Furigana toggle across all 4 round types + speak-on-tile-tap.
  */
 
 const LESSONS_STORAGE_KEY = 'jlptLessonsProgress';
@@ -16,6 +16,7 @@ const PARTICLE_COLORS = {
     'も': { bg: '#fce7f3', text: '#be185d', border: '#f472b6' },
     'の': { bg: '#fef3c7', text: '#b45309', border: '#fbbf24' },
     'か': { bg: '#f3e8ff', text: '#7e22ce', border: '#c084fc' },
+    'じゃ': { bg: '#ffe4e6', text: '#be123c', border: '#fb7185' },
     'を': { bg: '#bfdbfe', text: '#1e40af', border: '#3b82f6' },
     'に': { bg: '#dcfce7', text: '#15803d', border: '#4ade80' },
     'へ': { bg: '#ccfbf1', text: '#0f766e', border: '#2dd4bf' },
@@ -26,32 +27,33 @@ const PARTICLE_COLORS = {
 };
 
 const PATH_LANDMARKS = [
-    { afterIdx: 0, icon: '⛩️', label: 'Start', side: 'right' },
-    { afterIdx: 2, icon: '🌸', label: 'Sakura', side: 'left' },
-    { afterIdx: 4, icon: '🚄', label: 'Travel', side: 'right' },
-    { afterIdx: 7, icon: '🍜', label: 'Kitchen', side: 'left' },
-    { afterIdx: 10, icon: '🗻', label: 'Mt. Fuji', side: 'right' },
-    { afterIdx: 13, icon: '🏯', label: 'Verbs', side: 'left' },
-    { afterIdx: 17, icon: '🏮', label: 'Fest', side: 'right' },
-    { afterIdx: 21, icon: '🍁', label: 'Mastery', side: 'left' },
-    { afterIdx: 24, icon: '🎌', label: 'N5 Goal', side: 'right' }
+    { afterIdx: 0, icon: '⛩️', label: 'Start' },
+    { afterIdx: 2, icon: '🌸', label: 'Sakura' },
+    { afterIdx: 4, icon: '🚄', label: 'Travel' },
+    { afterIdx: 7, icon: '🍜', label: 'Kitchen' },
+    { afterIdx: 10, icon: '🗻', label: 'Mt. Fuji' },
+    { afterIdx: 13, icon: '🏯', label: 'Verbs' },
+    { afterIdx: 17, icon: '🏮', label: 'Fest' },
+    { afterIdx: 21, icon: '🍁', label: 'Mastery' },
+    { afterIdx: 24, icon: '🎌', label: 'N5 Goal' },
+    { afterIdx: 25, icon: '🚀', label: 'N4 Start' }
 ];
 
-// Multi-voice cast profiles so speakers sound genuinely different even on 1-voice devices
-const VOICE_CAST = [
-    { role: 'female', pitch: 1.12, rate: 0.92 },
-    { role: 'male', pitch: 0.82, rate: 0.90 },
-    { role: 'bright', pitch: 1.24, rate: 0.96 },
-    { role: 'calm', pitch: 0.94, rate: 0.85 }
-];
+const VOICE_MODES = ['cast', 'female', 'male', 'slow'];
+const VOICE_MODE_META = {
+    cast:   { label: '🎙️ M/F Cast', cls: 'active' },
+    female: { label: '👩 Female',   cls: 'female' },
+    male:   { label: '👨 Male',     cls: 'male' },
+    slow:   { label: '🐢 Slow',     cls: 'slow' }
+};
 
 const lessonsState = {
     view: 'map',           // 'map' | 'quest'
     lessonId: 1,
     showFurigana: true,
-    voiceMode: 'cast',     // 'cast' (multi-voice rotate) | 'slow' (clear 0.72x)
+    voiceMode: 'cast',
     voiceTurn: 0,
-    progress: {},
+    progress: {},          // { [id]: { bestScore, stars, cleared, savedRun? } }
     // Quest state
     rounds: [],
     roundIdx: 0,
@@ -84,6 +86,33 @@ function saveLessonsProgress() {
     } catch (_) {}
 }
 
+function persistActiveRun() {
+    const id = lessonsState.lessonId;
+    if (!id || !lessonsState.rounds.length) return;
+    const prev = lessonsState.progress[id] || { bestScore: 0, stars: 0, cleared: false };
+    if (lessonsState.roundIdx >= lessonsState.rounds.length) {
+        delete prev.savedRun;
+    } else {
+        prev.savedRun = {
+            rounds: lessonsState.rounds,
+            roundIdx: lessonsState.roundIdx,
+            score: lessonsState.score,
+            correctCount: lessonsState.correctCount,
+            streak: lessonsState.streak,
+            bestStreak: lessonsState.bestStreak
+        };
+    }
+    lessonsState.progress[id] = prev;
+    saveLessonsProgress();
+}
+
+function clearSavedRun(id) {
+    if (lessonsState.progress[id]) {
+        delete lessonsState.progress[id].savedRun;
+        saveLessonsProgress();
+    }
+}
+
 function escLsn(str) {
     return String(str || '').replace(/[&<>"']/g, c => (
         c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;'
@@ -99,20 +128,33 @@ function shuffleLsn(arr) {
     return a;
 }
 
-/**
- * Discovers ALL Japanese voices on the device and returns them sorted cleanly.
- */
+/* ============================================================================
+ * MALE / FEMALE MULTI-VOICE JAPANESE TTS ENGINE
+ * ============================================================================ */
 function getAllJapaneseVoices() {
     if (!('speechSynthesis' in window)) return [];
     const voices = window.speechSynthesis.getVoices() || [];
-    return voices.filter(v => /ja|jp/i.test(v.lang || '') || /japanese|kyoko|otoya|haruka|ichiro|o-ren|hattori/i.test(v.name || ''));
+    return voices.filter(v =>
+        /ja|jp/i.test(v.lang || '') ||
+        /japanese|kyoko|otoya|haruka|ichiro|keita|nanami|daichi|o-ren|hattori|ayumi/i.test(v.name || '')
+    );
 }
 
-/**
- * Multi-voice Japanese TTS speaker:
- * - Rotates through available device ja-JP voices AND distinct pitch/rate presets.
- * - Supports explicit { role: 'A' | 'B' | 'word' | 'slow' } for natural conversations & tile reads.
- */
+function pickJapaneseVoiceForGender(gender) {
+    const ja = getAllJapaneseVoices();
+    if (!ja.length) return null;
+    const isMaleName = (v) => /otoya|ichiro|keita|daichi|hattori|shota|takumi|male|man|boy/i.test(v.name || '');
+    const isFemaleName = (v) => /kyoko|haruka|nanami|o-ren|ayumi|sayaka|female|woman|girl|siri/i.test(v.name || '');
+
+    if (gender === 'male') {
+        return ja.find(isMaleName) || (ja.length > 1 ? ja[1] : ja[0]);
+    }
+    if (gender === 'female') {
+        return ja.find(isFemaleName) || ja[0];
+    }
+    return ja[0];
+}
+
 function speakLsn(text, opts = {}) {
     if (!text || !('speechSynthesis' in window)) return;
     try {
@@ -120,35 +162,38 @@ function speakLsn(text, opts = {}) {
         const utt = new SpeechSynthesisUtterance(String(text));
         utt.lang = 'ja-JP';
 
-        const jaVoices = getAllJapaneseVoices();
-        let profile;
-        let voiceIdx = 0;
+        let gender = 'female';
+        let rate = 0.92;
+        let pitch = 1.16;
 
         if (lessonsState.voiceMode === 'slow' || opts.slow) {
-            profile = { pitch: 1.0, rate: 0.72 };
-            voiceIdx = 0;
-        } else if (opts.role === 'A') {
-            profile = VOICE_CAST[0];
-            voiceIdx = 0;
-        } else if (opts.role === 'B') {
-            profile = VOICE_CAST[1];
-            voiceIdx = jaVoices.length > 1 ? 1 : 0;
-        } else if (opts.role === 'word') {
-            profile = VOICE_CAST[lessonsState.voiceTurn % VOICE_CAST.length];
-            voiceIdx = jaVoices.length ? (lessonsState.voiceTurn % jaVoices.length) : 0;
-            lessonsState.voiceTurn++;
-            profile = { ...profile, rate: Math.min(1.0, profile.rate + 0.05) };
+            gender = lessonsState.voiceTurn % 2 === 0 ? 'female' : 'male';
+            rate = 0.72;
+            pitch = gender === 'male' ? 0.80 : 1.12;
+        } else if (lessonsState.voiceMode === 'male') {
+            gender = 'male';
+            pitch = 0.76;
+            rate = 0.90;
+        } else if (lessonsState.voiceMode === 'female') {
+            gender = 'female';
+            pitch = 1.18;
+            rate = 0.94;
         } else {
-            profile = VOICE_CAST[lessonsState.voiceTurn % VOICE_CAST.length];
-            voiceIdx = jaVoices.length ? (lessonsState.voiceTurn % jaVoices.length) : 0;
-            lessonsState.voiceTurn++;
+            // 'cast': alternate Female (A) & Male (B) clearly!
+            if (opts.role === 'A') gender = 'female';
+            else if (opts.role === 'B') gender = 'male';
+            else {
+                gender = lessonsState.voiceTurn % 2 === 0 ? 'female' : 'male';
+                lessonsState.voiceTurn++;
+            }
+            pitch = gender === 'male' ? 0.76 : 1.18;
+            rate = gender === 'male' ? 0.90 : 0.94;
         }
 
-        if (jaVoices.length > 0) {
-            utt.voice = jaVoices[voiceIdx % jaVoices.length];
-        }
-        utt.pitch = typeof opts.pitch === 'number' ? opts.pitch : profile.pitch;
-        utt.rate = typeof opts.rate === 'number' ? opts.rate : profile.rate;
+        const chosenVoice = pickJapaneseVoiceForGender(gender);
+        if (chosenVoice) utt.voice = chosenVoice;
+        utt.pitch = typeof opts.pitch === 'number' ? opts.pitch : pitch;
+        utt.rate = typeof opts.rate === 'number' ? opts.rate : rate;
 
         window.activeUtterances = window.activeUtterances || [];
         window.activeUtterances.push(utt);
@@ -159,10 +204,15 @@ function speakLsn(text, opts = {}) {
     } catch (_) {}
 }
 
-function toggleVoiceMode() {
-    lessonsState.voiceMode = lessonsState.voiceMode === 'cast' ? 'slow' : 'cast';
+function cycleVoiceMode() {
+    const idx = VOICE_MODES.indexOf(lessonsState.voiceMode);
+    lessonsState.voiceMode = VOICE_MODES[(idx + 1) % VOICE_MODES.length];
     renderLessonsView();
-    speakLsn(lessonsState.voiceMode === 'slow' ? 'ゆっくり' : 'よろしくおねがいします', { slow: lessonsState.voiceMode === 'slow' });
+    const sample = lessonsState.voiceMode === 'male' ? 'こんにちは、健太です。'
+        : lessonsState.voiceMode === 'female' ? 'こんにちは、さくらです。'
+        : lessonsState.voiceMode === 'slow' ? 'ゆっくり、はなします。'
+        : 'よろしくおねがいします。';
+    speakLsn(sample);
 }
 
 function soundLsn(type) {
@@ -181,7 +231,7 @@ function openLessonsScreen(lessonId) {
     stopLsnAudio();
     lessonsState.notesOpen = false;
     if (lessonId && window.JLPT_LESSONS_DATA && window.JLPT_LESSONS_DATA[lessonId]) {
-        startLessonQuest(lessonId);
+        startLessonQuest(lessonId, false);
         return;
     }
     lessonsState.view = 'map';
@@ -190,46 +240,50 @@ function openLessonsScreen(lessonId) {
 }
 
 function openLessonDetail(id) {
-    startLessonQuest(id);
+    startLessonQuest(id, false);
 }
 
+/**
+ * Dynamic ALL-Word + ALL-Grammar Round Builder (NO hardcoded 16-question cap!)
+ * Covers 100% of lesson.vocab, 100% of gamePack.particles,
+ * 100% of gamePack.sentences, and 100% of gamePack.roleplay.
+ */
 function buildLessonRounds(lesson) {
-    const rounds = [];
     const pack = lesson.gamePack || { particles: [], sentences: [], roleplay: [] };
 
-    // 4× Speed Match (prioritize verbs with ます/dict side-by-side)
-    const verbs = lesson.vocab.filter(v => v.pos === 'verb' && v.polite && v.dict);
-    const others = shuffleLsn(lesson.vocab.filter(v => !(v.pos === 'verb' && v.polite && v.dict)));
-    const matchTargets = [...shuffleLsn(verbs), ...others].slice(0, 4);
-
-    matchTargets.forEach(target => {
+    // 1. Speed Match for EVERY SINGLE vocab word (verbs first interleaved nicely)
+    const vocabShuffled = shuffleLsn(lesson.vocab || []);
+    const matchBucket = vocabShuffled.map(target => {
         const distractors = shuffleLsn(lesson.vocab.filter(v => v.jp !== target.jp)).slice(0, 3);
-        rounds.push({
+        return {
             type: 'match',
             target,
             options: shuffleLsn([target, ...distractors])
-        });
+        };
     });
 
-    // 4× Particle Catcher (shuffle orb positions)
-    (pack.particles || []).slice(0, 4).forEach(p => {
-        rounds.push({ type: 'particle', ...p, options: shuffleLsn(p.options) });
-    });
+    // 2. Particle Catcher for EVERY particle prompt
+    const particleBucket = shuffleLsn((pack.particles || []).map(p => ({
+        type: 'particle',
+        ...p,
+        options: shuffleLsn(p.options)
+    })));
 
-    // 4× Sentence Builder
-    (pack.sentences || []).slice(0, 4).forEach(s => {
-        rounds.push({ type: 'sentence', ...s });
-    });
+    // 3. Sentence Builder for EVERY sentence prompt
+    const sentenceBucket = shuffleLsn((pack.sentences || []).map(s => ({
+        type: 'sentence',
+        ...s
+    })));
 
-    // 4× Roleplay Reply (shuffle answer positions preserving each option's reading)
-    (pack.roleplay || []).slice(0, 4).forEach(r => {
+    // 4. Roleplay Reply for EVERY dialogue prompt (shuffled preserving readings)
+    const roleplayBucket = shuffleLsn((pack.roleplay || []).map(r => {
         const zipped = r.options.map((text, i) => ({
             text,
             reading: (r.optReadings && r.optReadings[i]) || '',
             isAnswer: i === r.answer
         }));
         const shuffled = shuffleLsn(zipped);
-        rounds.push({
+        return {
             type: 'roleplay',
             speaker: r.speaker,
             reading: r.reading,
@@ -237,46 +291,59 @@ function buildLessonRounds(lesson) {
             options: shuffled.map(x => x.text),
             optReadings: shuffled.map(x => x.reading),
             answer: shuffled.findIndex(x => x.isAnswer)
-        });
-    });
+        };
+    }));
 
-    // Interleave nicely across all 4 mechanics
-    const order = [];
-    const buckets = {
-        match: rounds.filter(r => r.type === 'match'),
-        particle: rounds.filter(r => r.type === 'particle'),
-        sentence: rounds.filter(r => r.type === 'sentence'),
-        roleplay: rounds.filter(r => r.type === 'roleplay')
-    };
-    for (let i = 0; i < 4; i++) {
-        if (buckets.match[i]) order.push(buckets.match[i]);
-        if (buckets.particle[i]) order.push(buckets.particle[i]);
-        if (buckets.sentence[i]) order.push(buckets.sentence[i]);
-        if (buckets.roleplay[i]) order.push(buckets.roleplay[i]);
+    // Interleave all 4 buckets evenly until ALL buckets are completely drained
+    const result = [];
+    const maxLen = Math.max(matchBucket.length, particleBucket.length, sentenceBucket.length, roleplayBucket.length);
+    for (let i = 0; i < maxLen; i++) {
+        if (matchBucket[i]) result.push(matchBucket[i]);
+        if (particleBucket[i]) result.push(particleBucket[i]);
+        if (sentenceBucket[i]) result.push(sentenceBucket[i]);
+        if (roleplayBucket[i]) result.push(roleplayBucket[i]);
     }
-    return order;
+    return result;
 }
 
-function startLessonQuest(id) {
+function startLessonQuest(id, forceRestart = false) {
+    loadLessonsProgress();
     const lesson = window.JLPT_LESSONS_DATA && window.JLPT_LESSONS_DATA[id];
     if (!lesson) return;
     stopLsnAudio();
     lessonsState.view = 'quest';
     lessonsState.lessonId = id;
-    lessonsState.rounds = buildLessonRounds(lesson);
-    lessonsState.roundIdx = 0;
-    lessonsState.score = 0;
-    lessonsState.correctCount = 0;
-    lessonsState.streak = 0;
-    lessonsState.bestStreak = 0;
-    lessonsState.locked = false;
     lessonsState.notesOpen = false;
+
+    const saved = !forceRestart && lessonsState.progress[id] && lessonsState.progress[id].savedRun;
+    if (saved && Array.isArray(saved.rounds) && saved.rounds.length > 0 && saved.roundIdx < saved.rounds.length) {
+        lessonsState.rounds = saved.rounds;
+        lessonsState.roundIdx = saved.roundIdx;
+        lessonsState.score = saved.score || 0;
+        lessonsState.correctCount = saved.correctCount || 0;
+        lessonsState.streak = saved.streak || 0;
+        lessonsState.bestStreak = saved.bestStreak || 0;
+    } else {
+        lessonsState.rounds = buildLessonRounds(lesson);
+        lessonsState.roundIdx = 0;
+        lessonsState.score = 0;
+        lessonsState.correctCount = 0;
+        lessonsState.streak = 0;
+        lessonsState.bestStreak = 0;
+        persistActiveRun();
+    }
+
+    lessonsState.locked = false;
     prepareCurrentRound();
     showScreen('lessonsScreen');
     renderLessonsView();
     const scr = document.getElementById('lessonsScreen');
     if (scr) scr.scrollTop = 0;
     autoSpeakCurrentRound();
+}
+
+function restartCurrentLesson() {
+    startLessonQuest(lessonsState.lessonId, true);
 }
 
 function prepareCurrentRound() {
@@ -300,6 +367,7 @@ function autoSpeakCurrentRound() {
 }
 
 function backToLessonsMap() {
+    persistActiveRun();
     stopLsnAudio();
     lessonsState.notesOpen = false;
     lessonsState.view = 'map';
@@ -307,6 +375,7 @@ function backToLessonsMap() {
 }
 
 function exitLessonsToHome() {
+    persistActiveRun();
     stopLsnAudio();
     lessonsState.notesOpen = false;
     showScreen('menuScreen');
@@ -350,21 +419,19 @@ function renderLessonsView() {
 }
 
 /* ============================================================================
- * SVG ZIGZAG LEARNING PATH (L1 → L25)
+ * SVG ZIGZAG LEARNING PATH (L1–L25 N5 + L26 N4 Start!)
  * ============================================================================ */
 function renderLessonsMapView(root) {
     const catalog = window.JLPT_LESSONS_CATALOG || [];
     const readyCount = catalog.filter(l => l.ready).length;
     const clearedCount = catalog.filter(l => lessonsState.progress[l.id]?.cleared).length;
 
-    // Next recommended lesson (first ready lesson not cleared yet)
     const nextRec = catalog.find(l => l.ready && !lessonsState.progress[l.id]?.cleared) || catalog.find(l => l.ready);
     const nextRecId = nextRec ? nextRec.id : 1;
 
-    // Compute smooth zigzag coordinates across a 360px virtual SVG width
     const STEP_Y = 122;
     const START_Y = 64;
-    const X_PATTERN = [110, 250, 110, 250]; // crisp balanced left-right zigzag road!
+    const X_PATTERN = [110, 250, 110, 250];
     const nodes = catalog.map((item, idx) => ({
         ...item,
         idx,
@@ -373,7 +440,6 @@ function renderLessonsMapView(root) {
     }));
     const totalHeight = START_Y + (nodes.length - 1) * STEP_Y + 90;
 
-    // Build curved SVG road segments (completed segments turn bright emerald!)
     let roadPaths = '';
     for (let i = 0; i < nodes.length - 1; i++) {
         const a = nodes[i];
@@ -381,15 +447,16 @@ function renderLessonsMapView(root) {
         const midY = (a.y + b.y) / 2;
         const d = `M ${a.x} ${a.y} C ${a.x} ${midY}, ${b.x} ${midY}, ${b.x} ${b.y}`;
         const segCleared = !!lessonsState.progress[a.id]?.cleared;
+        const isN4Road = b.level === 'n4';
         roadPaths += `
-            <path d="${d}" fill="none" stroke="${segCleared ? '#16a34a' : 'rgba(148,163,184,0.38)'}" stroke-width="14" stroke-linecap="round"/>
+            <path d="${d}" fill="none" stroke="${segCleared ? '#16a34a' : (isN4Road ? 'rgba(14,165,233,0.45)' : 'rgba(148,163,184,0.38)')}" stroke-width="14" stroke-linecap="round"/>
             <path d="${d}" fill="none" stroke="${segCleared ? '#86efac' : 'rgba(255,255,255,0.65)'}" stroke-width="4" stroke-dasharray="9 11" stroke-linecap="round"/>
         `;
     }
 
     const landmarksHTML = PATH_LANDMARKS.map(lm => {
         const n = nodes[Math.min(lm.afterIdx, nodes.length - 1)];
-        // Place landmark neatly on the open side opposite the node circle
+        if (!n) return '';
         const leftPct = n.x < 180 ? 84 : 16;
         return `
             <div class="zz-landmark" style="left:${leftPct}%; top:${n.y + 44}px;">
@@ -401,23 +468,25 @@ function renderLessonsMapView(root) {
     const nodesHTML = nodes.map(n => {
         const p = lessonsState.progress[n.id] || {};
         const cleared = !!p.cleared;
+        const hasSaved = !!(p.savedRun && p.savedRun.roundIdx > 0 && p.savedRun.roundIdx < p.savedRun.rounds.length);
         const isNext = n.ready && n.id === nextRecId && !cleared;
         const stars = p.stars ? '⭐'.repeat(p.stars) : '';
         const leftPct = (n.x / 360) * 100;
         const labelSide = n.x < 180 ? 'label-right' : 'label-left';
+        const isN4 = n.level === 'n4';
 
         if (n.ready) {
             return `
                 <div class="zz-node-wrap ${labelSide}" style="left:${leftPct.toFixed(1)}%; top:${n.y}px;">
-                    ${isNext ? '<span class="zz-play-tag">PLAY!</span>' : ''}
-                    <button type="button" class="zz-node ready ${cleared ? 'cleared' : ''} ${isNext ? 'pulse' : ''}" onclick="startLessonQuest(${n.id})">
+                    ${hasSaved ? `<span class="zz-play-tag resume">RESUME ${p.savedRun.roundIdx + 1}/${p.savedRun.rounds.length}</span>` : (isNext ? '<span class="zz-play-tag">PLAY!</span>' : (isN4 ? '<span class="zz-play-tag n4">N4</span>' : ''))}
+                    <button type="button" class="zz-node ready ${cleared ? 'cleared' : ''} ${isN4 ? 'n4node' : ''} ${isNext ? 'pulse' : ''}" onclick="startLessonQuest(${n.id}, false)">
                         <span class="zz-node-num">L${n.id}</span>
-                        <span class="zz-node-sub">${cleared ? '✓' : '🎮'}</span>
+                        <span class="zz-node-sub">${cleared ? '✓' : (hasSaved ? '▶' : '🎮')}</span>
                     </button>
                     <div class="zz-node-caption">
                         <strong>${escLsn(n.titleJp)}</strong>
                         <span>${escLsn(n.titleEn)}</span>
-                        ${stars ? `<small class="zz-stars">${stars} ${p.bestScore}%</small>` : ''}
+                        ${stars ? `<small class="zz-stars">${stars} ${p.bestScore}%</small>` : (hasSaved ? `<small class="zz-stars" style="color:#d97706;">Saved: ${p.savedRun.roundIdx}/${p.savedRun.rounds.length}</small>` : `<small class="zz-stars" style="color:var(--primary);">${isN4 ? 'N4 · All words' : 'All words'}</small>`)}
                     </div>
                 </div>`;
         }
@@ -439,19 +508,19 @@ function renderLessonsMapView(root) {
     root.innerHTML = `
         <div class="lsn-topbar">
             <button type="button" class="lsn-back-btn" onclick="exitLessonsToHome()">← Home</button>
-            <div class="lsn-top-title">🗾 N5 Journey</div>
+            <div class="lsn-top-title">🗾 N5 &amp; N4 Path</div>
             <div class="lsn-stat-pill">${clearedCount}/${readyCount} ✓</div>
         </div>
 
         <div class="lsn-banner zz-banner">
             <div class="zz-banner-row">
                 <div>
-                    <h2>Road to JLPT N5</h2>
-                    <p>Free-browse any open lesson • <strong>L1–L5</strong> ready • ${voicesFound > 1 ? `${voicesFound} JP voices` : 'Multi-pitch cast'}</p>
+                    <h2>Road to JLPT N5 → N4</h2>
+                    <p>Auto-saves every round • <strong>L1–L5 &amp; L26</strong> ready • ${voicesFound > 1 ? `${voicesFound} JP voices` : 'Male/Female pitch cast'}</p>
                 </div>
-                <button type="button" class="zz-start-cta" onclick="startLessonQuest(${nextRecId})">▶ L${nextRecId}</button>
+                <button type="button" class="zz-start-cta" onclick="startLessonQuest(${nextRecId}, false)">▶ L${nextRecId}</button>
             </div>
-            <div class="zz-prog-track"><div style="width:${Math.round((clearedCount / Math.max(1, catalog.length)) * 100)}%"></div></div>
+            <div class="zz-prog-track"><div style="width:${Math.round((clearedCount / Math.max(1, readyCount)) * 100)}%"></div></div>
         </div>
 
         <div class="zz-path-container" style="height:${totalHeight}px;">
@@ -465,7 +534,7 @@ function renderLessonsMapView(root) {
 }
 
 /* ============================================================================
- * PLAYABLE 16-ROUND LESSON QUEST
+ * PLAYABLE FULL-COVERAGE LESSON QUEST (NO external game links!)
  * ============================================================================ */
 function renderQuestView(root) {
     const lesson = window.JLPT_LESSONS_DATA[lessonsState.lessonId];
@@ -476,17 +545,19 @@ function renderQuestView(root) {
 
     const total = lessonsState.rounds.length;
     const pctDone = Math.round((lessonsState.roundIdx / Math.max(1, total)) * 100);
-    const linked = (lesson.gamePack && lesson.gamePack.linkedGames) || [];
+    const vMeta = VOICE_MODE_META[lessonsState.voiceMode] || VOICE_MODE_META.cast;
 
-    const linkedBar = `
+    const utilBar = `
         <div class="lga-linked-row">
             <button type="button" class="lga-util-chip ${lessonsState.showFurigana ? 'active' : ''}" onclick="toggleLessonFurigana()">
                 ${lessonsState.showFurigana ? 'あ ふりがな ON' : 'あ ふりがな OFF'}
             </button>
-            <button type="button" class="lga-util-chip ${lessonsState.voiceMode === 'slow' ? 'slow' : 'active'}" onclick="toggleVoiceMode()">
-                ${lessonsState.voiceMode === 'slow' ? '🐢 Slow' : '🎙️ Cast'}
+            <button type="button" class="lga-util-chip ${vMeta.cls}" onclick="cycleVoiceMode()">
+                ${vMeta.label}
             </button>
-            ${linked.map(g => `<button type="button" class="lga-link-chip" onclick="${g.fn}">${escLsn(g.label)}</button>`).join('')}
+            <button type="button" class="lga-util-chip" onclick="restartCurrentLesson()" title="Restart from round 1">
+                ↺ Restart
+            </button>
         </div>`;
 
     let stageHTML = '';
@@ -503,7 +574,7 @@ function renderQuestView(root) {
     root.innerHTML = `
         <div class="lsn-topbar">
             <button type="button" class="lsn-back-btn" onclick="backToLessonsMap()">← Path</button>
-            <div class="lsn-top-title">L${lesson.id} • ${escLsn(lesson.titleEn)}</div>
+            <div class="lsn-top-title">L${lesson.id} (${String(lesson.level || 'n5').toUpperCase()}) • ${escLsn(lesson.titleEn)}</div>
             <button type="button" class="lsn-furi-btn" onclick="toggleLessonNotes(true)">📖 Notes</button>
         </div>
 
@@ -513,7 +584,7 @@ function renderQuestView(root) {
             <span class="lga-hud-streak">🔥${lessonsState.streak} · ⭐${lessonsState.score}</span>
         </div>
 
-        ${linkedBar}
+        ${utilBar}
         <div class="lga-stage">${stageHTML}</div>
         ${lessonsState.notesOpen ? renderNotesDrawer(lesson) : ''}
     `;
@@ -605,16 +676,16 @@ function renderSentenceRound(r) {
 function renderRoleplayRound(r) {
     return `
         <div class="lga-card">
-            <div class="lga-type-pill roleplay">💬 Roleplay Reply</div>
+            <div class="lga-type-pill roleplay">💬 Roleplay Reply (👩 → 👨)</div>
             <div class="lga-rp-bubble" onclick="speakLsn('${escLsn(r.reading || r.speaker)}', { role: 'A' })">
-                <span class="lga-rp-avatar">🧑</span>
+                <span class="lga-rp-avatar">👩</span>
                 <div class="lga-rp-body">
                     <div class="lga-rp-jp">${renderJpWithReading(r.speaker, r.reading, true)}</div>
                     <div class="lga-rp-en">${escLsn(r.en)}</div>
                 </div>
                 <span class="lga-tap-audio">🔊</span>
             </div>
-            <div class="lga-rp-label">Choose your best reply:</div>
+            <div class="lga-rp-label">👨 Choose your best reply:</div>
             <div class="lsn-q-options">
                 ${r.options.map((opt, idx) => {
                     const read = (r.optReadings && r.optReadings[idx]) || '';
@@ -642,10 +713,37 @@ function finishRound(ok, msg) {
         lessonsState.streak = 0;
         soundLsn('wrong');
     }
+    // Save immediately after every single answer so progress is NEVER lost!
+    const nextIdx = lessonsState.roundIdx + 1;
+    const id = lessonsState.lessonId;
+    const prev = lessonsState.progress[id] || { bestScore: 0, stars: 0, cleared: false };
+    if (nextIdx >= lessonsState.rounds.length) {
+        const pct = Math.round((lessonsState.correctCount / Math.max(1, lessonsState.rounds.length)) * 100);
+        const stars = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 50 ? 1 : 0;
+        lessonsState.progress[id] = {
+            bestScore: Math.max(prev.bestScore || 0, pct),
+            stars: Math.max(prev.stars || 0, stars),
+            cleared: prev.cleared || pct >= 70
+        };
+    } else {
+        lessonsState.progress[id] = {
+            ...prev,
+            savedRun: {
+                rounds: lessonsState.rounds,
+                roundIdx: nextIdx,
+                score: lessonsState.score,
+                correctCount: lessonsState.correctCount,
+                streak: lessonsState.streak,
+                bestStreak: lessonsState.bestStreak
+            }
+        };
+    }
+    saveLessonsProgress();
+
     const fb = document.getElementById('lgaFeedback');
     if (fb) {
         fb.className = `lga-feedback show ${ok ? 'ok' : 'bad'}`;
-        fb.innerHTML = `${msg}<div style="margin-top:10px;"><button type="button" class="lsn-primary-btn" onclick="advanceQuestRound()">${lessonsState.roundIdx + 1 >= lessonsState.rounds.length ? 'Finish Lesson →' : 'Next Round →'}</button></div>`;
+        fb.innerHTML = `${msg}<div style="margin-top:10px;"><button type="button" class="lsn-primary-btn" onclick="advanceQuestRound()">${nextIdx >= lessonsState.rounds.length ? 'Finish Lesson →' : 'Next Round →'}</button></div>`;
     }
 }
 
@@ -685,8 +783,7 @@ function pickSentenceTile(id) {
     if (lessonsState.locked) return;
     const tok = lessonsState.sbPool.find(t => t.id === id);
     if (!tok || lessonsState.sbSelected.some(t => t.id === id)) return;
-    // Immediately speak the word the learner picked!
-    speakLsn(tok.reading || tok.text, { role: 'word' });
+    speakLsn(tok.reading || tok.text);
     lessonsState.sbSelected.push(tok);
     renderLessonsView();
 }
@@ -731,22 +828,16 @@ function advanceQuestRound() {
         const lesson = window.JLPT_LESSONS_DATA[lessonsState.lessonId];
         const total = lessonsState.rounds.length;
         const pct = Math.round((lessonsState.correctCount / Math.max(1, total)) * 100);
-        const stars = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 50 ? 1 : 0;
-        const prev = lessonsState.progress[lesson.id] || { bestScore: 0, stars: 0, cleared: false };
-        lessonsState.progress[lesson.id] = {
-            bestScore: Math.max(prev.bestScore || 0, pct),
-            stars: Math.max(prev.stars || 0, stars),
-            cleared: prev.cleared || pct >= 70
-        };
-        saveLessonsProgress();
+        clearSavedRun(lesson.id);
         if (pct >= 70) {
-            if (typeof addXP === 'function') addXP(40);
+            if (typeof addXP === 'function') addXP(50);
             soundLsn('levelup');
             if (typeof createConfetti === 'function') createConfetti();
         }
         renderLessonsView();
         return;
     }
+    persistActiveRun();
     prepareCurrentRound();
     renderLessonsView();
     autoSpeakCurrentRound();
@@ -764,11 +855,11 @@ function renderQuestSummary(lesson) {
             <h3>第${lesson.id}課 Quest Complete!</h3>
             <div class="lsn-qs-stars">${stars ? '⭐'.repeat(stars) : 'Try again!'}</div>
             <div class="lsn-qs-score">${lessonsState.correctCount}/${total} (${pct}%) · ${lessonsState.score} pts</div>
-            <p>Best streak: 🔥 ${lessonsState.bestStreak} ${passed ? '• Path segment unlocked!' : '• Score 70%+ to clear'}</p>
+            <p>All ${lesson.vocab.length} words &amp; ${lesson.grammar.length} grammar patterns practiced!<br>Best streak: 🔥 ${lessonsState.bestStreak}</p>
             <div class="lsn-qs-actions">
-                <button type="button" class="lsn-sec-btn" onclick="startLessonQuest(${lesson.id})">Replay</button>
+                <button type="button" class="lsn-sec-btn" onclick="startLessonQuest(${lesson.id}, true)">Replay</button>
                 ${nextReady
-                    ? `<button type="button" class="lsn-primary-btn" onclick="startLessonQuest(${lesson.id + 1})">Play L${lesson.id + 1} →</button>`
+                    ? `<button type="button" class="lsn-primary-btn" onclick="startLessonQuest(${lesson.id + 1}, false)">Play L${lesson.id + 1} →</button>`
                     : `<button type="button" class="lsn-primary-btn" onclick="backToLessonsMap()">Back to Path</button>`}
             </div>
         </div>
@@ -796,7 +887,7 @@ function renderNotesDrawer(lesson) {
             </div>
             <div class="lsn-d-lines">${d.lines.map(l => `
                 <div class="lsn-d-line ${l.speaker === 'A' ? 'spk-a' : 'spk-b'}" onclick="speakLsn('${escLsn(l.reading || l.jp)}', { role: '${escLsn(l.speaker)}' })">
-                    <span class="lsn-d-spk">${escLsn(l.speaker)}</span>
+                    <span class="lsn-d-spk">${l.speaker === 'A' ? '👩' : '👨'}</span>
                     <div class="lsn-d-body">
                         <div class="lsn-ex-jp">${renderJpWithReading(l.jp, l.reading, true)}</div>
                         <div class="lsn-ex-en">${escLsn(l.en)}</div>
@@ -824,7 +915,7 @@ function renderNotesDrawer(lesson) {
                 </div>
                 <div class="lga-drawer-tabs">
                     <button type="button" class="${lessonsState.notesTab === 'grammar' ? 'active' : ''}" onclick="setLessonNotesTab('grammar')">Grammar</button>
-                    <button type="button" class="${lessonsState.notesTab === 'words' ? 'active' : ''}" onclick="setLessonNotesTab('words')">Words</button>
+                    <button type="button" class="${lessonsState.notesTab === 'words' ? 'active' : ''}" onclick="setLessonNotesTab('words')">Words (${lesson.vocab.length})</button>
                     <button type="button" class="${lessonsState.notesTab === 'dialogue' ? 'active' : ''}" onclick="setLessonNotesTab('dialogue')">Dialogue</button>
                 </div>
                 <div class="lga-drawer-body">${body}</div>
@@ -839,7 +930,6 @@ function playLessonDialogue(lessonId) {
     stopLsnAudio();
     lessonsState.dialoguePlaying = true;
     const lines = lesson.dialogue.lines;
-    const jaVoices = getAllJapaneseVoices();
     let i = 0;
     function next() {
         if (!lessonsState.dialoguePlaying || i >= lines.length) {
@@ -849,14 +939,11 @@ function playLessonDialogue(lessonId) {
         const ln = lines[i];
         const u = new SpeechSynthesisUtterance(ln.reading || ln.jp);
         u.lang = 'ja-JP';
-        const isB = ln.speaker === 'B';
-        if (jaVoices.length > 1) {
-            u.voice = jaVoices[isB ? 1 : 0];
-        } else if (jaVoices.length === 1) {
-            u.voice = jaVoices[0];
-        }
-        u.rate = lessonsState.voiceMode === 'slow' ? 0.72 : (isB ? 0.9 : 0.94);
-        u.pitch = isB ? 0.8 : 1.15;
+        const gender = ln.speaker === 'B' ? 'male' : 'female';
+        const v = pickJapaneseVoiceForGender(gender);
+        if (v) u.voice = v;
+        u.rate = lessonsState.voiceMode === 'slow' ? 0.72 : (gender === 'male' ? 0.90 : 0.94);
+        u.pitch = gender === 'male' ? 0.76 : 1.18;
         u.onend = () => { i++; setTimeout(next, 280); };
         u.onerror = () => { lessonsState.dialoguePlaying = false; };
         window.speechSynthesis.speak(u);
