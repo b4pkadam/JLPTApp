@@ -1608,6 +1608,17 @@
         .lga-type-pill.particle { background: #dbeafe; color: #1d4ed8; }
         .lga-type-pill.sentence { background: #dcfce7; color: #15803d; }
         .lga-type-pill.roleplay { background: #f3e8ff; color: #7e22ce; }
+        .lga-type-pill.listening { background: #e0f2fe; color: #0369a1; }
+        .lga-type-pill.writing { background: #ffe4e6; color: #be123c; }
+        .lga-kanji-lvl {
+            font-size: 0.66rem;
+            font-weight: 900;
+            padding: 3px 8px;
+            border-radius: 999px;
+            letter-spacing: 0.04em;
+        }
+        .lga-kanji-lvl.n5 { background: #dcfce7; color: #15803d; }
+        .lga-kanji-lvl.n4 { background: #dbeafe; color: #1d4ed8; }
         .lga-match-prompt {
             background: linear-gradient(135deg, rgba(108,92,231,0.11), rgba(0,206,201,0.1));
             border: 2px solid rgba(108,92,231,0.24);
@@ -1699,18 +1710,160 @@
         .lga-slot-placeholder { font-size: 0.78rem; color: var(--text-secondary); }
         .lga-sb-pool { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
         .lga-tile {
-            border: 2px solid rgba(108,92,231,0.38);
+            border: 2.5px solid rgba(108,92,231,0.38);
             background: var(--bg-card);
             color: var(--text-primary);
-            border-radius: 12px;
+            border-radius: 13px;
             padding: 9px 14px;
             font-size: 1rem;
             font-weight: 800;
             cursor: pointer;
             box-shadow: 0 3px 0 rgba(108,92,231,0.22);
+            transition: transform 0.12s ease;
         }
-        .lga-tile.placed { background: var(--primary); color: #fff; border-color: var(--primary); }
-        .lga-tile.used { opacity: 0.3; box-shadow: none; cursor: default; }
+        .lga-tile.slate { line-height: 1.5; }
+        .lga-tile.slate ruby rt { color: inherit; opacity: 0.82; font-size: 0.58rem; }
+        .lga-tile.slate:active { transform: translateY(2px); }
+        .lga-fb-en { margin-top: 4px; font-size: 0.84rem; font-weight: 700; opacity: 0.92; }
+        .lga-fb-read { font-size: 0.8rem; opacity: 0.82; }
+        .lga-fb-note { margin-top: 4px; font-size: 0.78rem; opacity: 0.9; }
+        /* Listening round */
+        .lga-listen-box {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr;
+            gap: 10px;
+        }
+        .lga-listen-btn {
+            border: 2px solid #0284c7;
+            background: linear-gradient(135deg, rgba(14,165,233,0.16), rgba(56,189,248,0.12));
+            color: var(--text-primary);
+            border-radius: 16px;
+            padding: 16px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            box-shadow: 0 4px 0 rgba(2,132,199,0.22);
+        }
+        .lga-listen-btn:active { transform: translateY(2px); }
+        .lga-listen-btn.slow {
+            border-color: #d97706;
+            background: linear-gradient(135deg, rgba(245,158,11,0.16), rgba(251,191,36,0.1));
+            box-shadow: 0 4px 0 rgba(217,119,6,0.2);
+        }
+        .lga-listen-icon { font-size: 1.4rem; }
+        .lga-listen-q {
+            font-size: 0.98rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            text-align: center;
+            padding: 8px 6px 2px;
+        }
+        /* Writing round (Canvas + Type) */
+        .lga-write-prompt {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            text-align: center;
+        }
+        .lga-write-en { font-size: 1.08rem; font-weight: 900; color: var(--text-primary); }
+        .lga-write-hint { font-size: 0.76rem; color: var(--text-secondary); font-weight: 700; }
+        .lga-write-input {
+            width: 100%;
+            border: 2px solid rgba(108,92,231,0.38);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border-radius: 14px;
+            padding: 13px 14px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            text-align: center;
+            outline: none;
+        }
+        .lga-write-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(108,92,231,0.18); }
+        .lga-write-canvas-wrap {
+            display: flex;
+            justify-content: center;
+        }
+        .lga-write-canvas {
+            width: min(260px, 78vw);
+            height: min(260px, 78vw);
+            border: 2.5px solid rgba(108,92,231,0.42);
+            border-radius: 18px;
+            touch-action: none;
+            cursor: crosshair;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.06);
+        }
+        .lga-write-tools {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+        }
+        .lga-write-compare {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            padding: 12px;
+            border-radius: 14px;
+            background: var(--bg-secondary);
+            border: 1.5px solid rgba(108,92,231,0.28);
+        }
+        .lga-wc-kanji { font-size: 2.3rem; font-weight: 900; color: var(--primary); line-height: 1.1; }
+        .lga-wc-info { display: flex; flex-direction: column; gap: 2px; text-align: left; }
+        .lga-wc-info strong { font-size: 0.95rem; color: var(--text-primary); }
+        .lga-wc-info span { font-size: 0.78rem; color: var(--text-secondary); }
+        /* Notes Drawer enhancements */
+        .lga-drawer-tabs.tabs-4 { grid-template-columns: repeat(4, 1fr); }
+        .lsn-cat-header {
+            font-size: 0.74rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--primary);
+            margin: 6px 2px 5px;
+        }
+        .lsn-cat-header span { opacity: 0.72; }
+        .lsn-conj-table {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            background: var(--bg-secondary);
+            border-radius: 10px;
+            padding: 8px;
+        }
+        .lsn-conj-row {
+            display: grid;
+            grid-template-columns: 78px 1fr auto;
+            gap: 6px;
+            align-items: center;
+            font-size: 0.71rem;
+            color: var(--text-primary);
+            border-bottom: 1px dashed rgba(128,128,128,0.18);
+            padding-bottom: 4px;
+        }
+        .lsn-conj-row:last-child { border-bottom: none; padding-bottom: 0; }
+        .lsn-conj-row strong { color: var(--primary); font-weight: 900; }
+        .lsn-conj-row em { font-style: normal; font-weight: 800; color: #0284c7; white-space: nowrap; }
+        [data-theme="dark"] .lsn-conj-row em { color: #7dd3fc; }
+        .lsn-g-ex-list { display: flex; flex-direction: column; gap: 6px; }
+        .lsn-renshuu-card {
+            background: var(--bg-card);
+            border: 1.5px solid rgba(128,128,128,0.18);
+            border-radius: 14px;
+            padding: 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+        .lsn-renshuu-card.culture { border-color: rgba(14,165,233,0.35); background: rgba(14,165,233,0.05); }
+        .lsn-renshuu-sec { font-size: 0.82rem; font-weight: 900; color: var(--primary); }
+        .lsn-b-idx { color: var(--primary); font-weight: 900; margin-right: 2px; }
+        .lga-tile.used { opacity: 0.25; box-shadow: none !important; cursor: default; background: var(--bg-secondary) !important; border-color: rgba(128,128,128,0.25) !important; color: var(--text-secondary) !important; }
         .lga-sb-actions { display: flex; gap: 10px; }
         .lga-rp-bubble {
             display: flex;
@@ -4146,6 +4299,14 @@
     <script src="data/lessonsN5_01_05.js"></script>
     <script src="data/lessonsN5_01_05_games.js"></script>
     <script src="data/lessonsN4_26.js"></script>
+    <script src="data/lessonsN4_27.js"></script>
+    <script src="data/lessonsN4_28.js"></script>
+    <script src="data/lessonsN4_29.js"></script>
+    <script src="data/lessonsN4_30.js"></script>
+    <script src="data/lessonsN4_31.js"></script>
+    <script src="data/lessonsN4_32.js"></script>
+    <script src="data/lessonsN4_33.js"></script>
+    <script src="data/lessonsN4_34.js"></script>
     <script src="lessonsEngine.js"></script>
     <script>
         // ===== DATA =====

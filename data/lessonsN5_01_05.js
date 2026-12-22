@@ -34,7 +34,15 @@ window.JLPT_LESSONS_CATALOG = [
     { id: 23, level: 'n5', titleEn: 'Time Clauses', titleJp: 'とき・と', ready: false },
     { id: 24, level: 'n5', titleEn: 'Favors & Perspective', titleJp: 'てあげる・もらう・くれる', ready: false },
     { id: 25, level: 'n5', titleEn: 'Conditionals', titleJp: 'たら・ても', ready: false },
-    { id: 26, level: 'n4', titleEn: 'Explanations & Requests', titleJp: 'どうしたんですか', ready: true }
+    { id: 26, level: 'n4', titleEn: 'Explanations & Requests', titleJp: 'どうしたんですか', ready: true },
+    { id: 27, level: 'n4', titleEn: 'Possibilities & Potential', titleJp: '何でもできます', ready: true },
+    { id: 28, level: 'n4', titleEn: 'Simultaneous Actions & Habits', titleJp: '〜ながら・〜し', ready: true },
+    { id: 29, level: 'n4', titleEn: 'States, Completion & Regret', titleJp: '〜ています・〜てしまいます', ready: true },
+    { id: 30, level: 'n4', titleEn: 'Prepared States & Advance Actions', titleJp: '〜てあります・〜ておきます', ready: true },
+    { id: 31, level: 'n4', titleEn: 'Intentions & Future Plans', titleJp: '〜ようと思っています・つもり', ready: true },
+    { id: 32, level: 'n4', titleEn: 'Advice & Predictions', titleJp: '〜たほうがいい・でしょう', ready: true },
+    { id: 33, level: 'n4', titleEn: 'Commands, Signs & Messages', titleJp: '命令形・禁止形・意味', ready: true },
+    { id: 34, level: 'n4', titleEn: 'As Shown, After & Without', titleJp: '〜とおりに・〜あとで・〜ないで', ready: true }
 ];
 
 window.JLPT_LESSONS_DATA = window.JLPT_LESSONS_DATA || {};

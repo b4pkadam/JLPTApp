@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jlpt-app-cache-v21';
+const CACHE_NAME = 'jlpt-app-cache-v29';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,14 @@ const ASSETS = [
   './data/lessonsN5_01_05.js',
   './data/lessonsN5_01_05_games.js',
   './data/lessonsN4_26.js',
+  './data/lessonsN4_27.js',
+  './data/lessonsN4_28.js',
+  './data/lessonsN4_29.js',
+  './data/lessonsN4_30.js',
+  './data/lessonsN4_31.js',
+  './data/lessonsN4_32.js',
+  './data/lessonsN4_33.js',
+  './data/lessonsN4_34.js',
   './lessonsEngine.js',
   './manifest.json',
   './icon-192.png',

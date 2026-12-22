@@ -65,8 +65,10 @@ const lessonsState = {
     // Sentence builder working slots
     sbSelected: [],
     sbPool: [],
-    sbSwapIdx: null,       // index in sbSelected currently armed for swap
-    sbDragIdx: null,       // index in sbSelected being dragged
+    // Writing canvas state (per draw round)
+    writeStrokes: [],
+    writeShowGuide: true,
+    writeRevealed: false,
     // Cheat sheet drawer
     notesOpen: false,
     notesTab: 'grammar',
@@ -101,11 +103,13 @@ function saveLessonsProgress() {
 function persistActiveRun() {
     const id = lessonsState.lessonId;
     if (!id || !lessonsState.rounds.length) return;
+    const curVer = (window.JLPT_LESSONS_DATA && window.JLPT_LESSONS_DATA[id] && window.JLPT_LESSONS_DATA[id].dataVersion) || 1;
     const prev = lessonsState.progress[id] || { bestScore: 0, stars: 0, cleared: false };
     if (lessonsState.roundIdx >= lessonsState.rounds.length) {
         delete prev.savedRun;
     } else {
         prev.savedRun = {
+            dataVersion: curVer,
             rounds: lessonsState.rounds,
             roundIdx: lessonsState.roundIdx,
             score: lessonsState.score,
@@ -235,9 +239,9 @@ function openLessonDetail(id) {
  * 100% of gamePack.sentences, and 100% of gamePack.roleplay.
  */
 function buildLessonRounds(lesson) {
-    const pack = lesson.gamePack || { particles: [], sentences: [], roleplay: [] };
+    const pack = lesson.gamePack || { particles: [], sentences: [], roleplay: [], listening: [], writing: [] };
 
-    // 1. Speed Match for EVERY SINGLE vocab word (verbs first interleaved nicely)
+    // 1. Speed Match for EVERY SINGLE vocab word
     const vocabShuffled = shuffleLsn(lesson.vocab || []);
     const matchBucket = vocabShuffled.map(target => {
         const distractors = shuffleLsn(lesson.vocab.filter(v => v.jp !== target.jp)).slice(0, 3);
@@ -255,17 +259,38 @@ function buildLessonRounds(lesson) {
         options: shuffleLsn(p.options)
     })));
 
-    // 3. Sentence Builder for EVERY sentence prompt
+    // 3. Listening (聴解) audio-only comprehension rounds
+    const listeningBucket = shuffleLsn((pack.listening || []).map(l => {
+        const zipped = l.options.map((text, i) => ({
+            text,
+            isAnswer: i === l.answer
+        }));
+        const shuffled = shuffleLsn(zipped);
+        return {
+            type: 'listening',
+            role: l.role || 'A',
+            jp: l.jp,
+            reading: l.reading,
+            en: l.en,
+            question: l.question,
+            options: shuffled.map(x => x.text),
+            answer: shuffled.findIndex(x => x.isAnswer),
+            explain: l.explain || ''
+        };
+    }));
+
+    // 4. Sentence Builder for EVERY sentence prompt
     const sentenceBucket = shuffleLsn((pack.sentences || []).map(s => ({
         type: 'sentence',
         ...s
     })));
 
-    // 4. Roleplay Reply for EVERY dialogue prompt (shuffled preserving readings)
+    // 5. Roleplay Reply for EVERY dialogue prompt (shuffled preserving readings & English)
     const roleplayBucket = shuffleLsn((pack.roleplay || []).map(r => {
         const zipped = r.options.map((text, i) => ({
             text,
             reading: (r.optReadings && r.optReadings[i]) || '',
+            en: (r.optEn && r.optEn[i]) || '',
             isAnswer: i === r.answer
         }));
         const shuffled = shuffleLsn(zipped);
@@ -276,20 +301,57 @@ function buildLessonRounds(lesson) {
             en: r.en,
             options: shuffled.map(x => x.text),
             optReadings: shuffled.map(x => x.reading),
+            optEn: shuffled.map(x => x.en),
             answer: shuffled.findIndex(x => x.isAnswer)
         };
     }));
 
-    // Interleave all 4 buckets evenly until ALL buckets are completely drained
-    const result = [];
-    const maxLen = Math.max(matchBucket.length, particleBucket.length, sentenceBucket.length, roleplayBucket.length);
-    for (let i = 0; i < maxLen; i++) {
-        if (matchBucket[i]) result.push(matchBucket[i]);
-        if (particleBucket[i]) result.push(particleBucket[i]);
-        if (sentenceBucket[i]) result.push(sentenceBucket[i]);
-        if (roleplayBucket[i]) result.push(roleplayBucket[i]);
+    // 6. Writing (Canvas Draw + Active-Recall Type) rounds interleaved smoothly
+    const rawWrite = pack.writing || [];
+    const drawItems = shuffleLsn(rawWrite.filter(w => w.mode === 'draw').map(w => ({ type: 'writing', ...w })));
+    const typeItems = shuffleLsn(rawWrite.filter(w => w.mode !== 'draw').map(w => ({ type: 'writing', ...w })));
+    const writingBucket = [];
+    const wMax = Math.max(drawItems.length, typeItems.length);
+    for (let i = 0; i < wMax; i++) {
+        if (typeItems[i]) writingBucket.push(typeItems[i]);
+        if (drawItems[i]) writingBucket.push(drawItems[i]);
     }
-    return result;
+
+    // Spread each smaller bucket evenly across the match bucket so listening, writing,
+    // grammar, sentences & roleplay appear naturally in between vocab questions!
+    const totalMatches = matchBucket.length;
+    const placeEvenly = (bucket, tag) => {
+        if (!bucket.length) return [];
+        const step = Math.max(1, totalMatches / bucket.length);
+        return bucket.map((item, idx) => ({
+            order: (idx + 0.5) * step + tag * 0.01,
+            item
+        }));
+    };
+
+    const result = [];
+    if (totalMatches === 0) {
+        const maxLen = Math.max(particleBucket.length, listeningBucket.length, sentenceBucket.length, roleplayBucket.length, writingBucket.length);
+        for (let i = 0; i < maxLen; i++) {
+            if (particleBucket[i]) result.push(particleBucket[i]);
+            if (listeningBucket[i]) result.push(listeningBucket[i]);
+            if (sentenceBucket[i]) result.push(sentenceBucket[i]);
+            if (roleplayBucket[i]) result.push(roleplayBucket[i]);
+            if (writingBucket[i]) result.push(writingBucket[i]);
+        }
+        return result;
+    }
+
+    const tagged = [
+        ...matchBucket.map((item, idx) => ({ order: idx + 0.0, item })),
+        ...placeEvenly(particleBucket, 1),
+        ...placeEvenly(listeningBucket, 2),
+        ...placeEvenly(sentenceBucket, 3),
+        ...placeEvenly(roleplayBucket, 4),
+        ...placeEvenly(writingBucket, 5)
+    ];
+    tagged.sort((a, b) => a.order - b.order);
+    return tagged.map(t => t.item);
 }
 
 function startLessonQuest(id, forceRestart = false) {
@@ -301,8 +363,10 @@ function startLessonQuest(id, forceRestart = false) {
     lessonsState.lessonId = id;
     lessonsState.notesOpen = false;
 
+    const curVer = lesson.dataVersion || 1;
     const saved = !forceRestart && lessonsState.progress[id] && lessonsState.progress[id].savedRun;
-    if (saved && Array.isArray(saved.rounds) && saved.rounds.length > 0 && saved.roundIdx < saved.rounds.length) {
+    const savedValid = saved && Array.isArray(saved.rounds) && saved.rounds.length > 0 && saved.roundIdx < saved.rounds.length && (saved.dataVersion || 1) === curVer;
+    if (savedValid) {
         lessonsState.rounds = saved.rounds;
         lessonsState.roundIdx = saved.roundIdx;
         lessonsState.score = saved.score || 0;
@@ -337,14 +401,16 @@ function prepareCurrentRound() {
     lessonsState.locked = false;
     if (r && r.type === 'sentence') {
         lessonsState.sbSelected = [];
-        lessonsState.sbSwapIdx = null;
-        lessonsState.sbDragIdx = null;
         lessonsState.sbPool = shuffleLsn(r.tokens.map((t, idx) => ({
             id: `${idx}_${t}`,
             text: t,
             reading: (r.readings && r.readings[idx]) || t,
             colorIdx: idx % TILE_PALETTES.length
         })));
+    } else if (r && r.type === 'writing') {
+        lessonsState.writeStrokes = [];
+        lessonsState.writeShowGuide = true;
+        lessonsState.writeRevealed = false;
     }
 }
 
@@ -353,6 +419,7 @@ function autoSpeakCurrentRound() {
     if (!r) return;
     if (r.type === 'match') speakLsn(r.target.reading || r.target.jp);
     else if (r.type === 'roleplay') speakLsn(r.reading || r.speaker, { role: 'A' });
+    else if (r.type === 'listening') speakLsn(r.reading || r.jp, { role: r.role || 'A' });
 }
 
 function backToLessonsMap() {
@@ -491,6 +558,7 @@ function renderLessonsView() {
     if (!root) return;
     if (lessonsState.view === 'quest') {
         renderQuestView(root);
+        bindWritingCanvasIfNeeded();
     } else {
         renderLessonsMapView(root);
     }
@@ -546,7 +614,7 @@ function renderLessonsMapView(root) {
     const nodesHTML = nodes.map(n => {
         const p = lessonsState.progress[n.id] || {};
         const cleared = !!p.cleared;
-        const hasSaved = !!(p.savedRun && p.savedRun.roundIdx > 0 && p.savedRun.roundIdx < p.savedRun.rounds.length);
+        const hasSaved = !!(p.savedRun && (p.savedRun.dataVersion || 1) === ((window.JLPT_LESSONS_DATA && window.JLPT_LESSONS_DATA[n.id] && window.JLPT_LESSONS_DATA[n.id].dataVersion) || 1) && p.savedRun.roundIdx > 0 && p.savedRun.roundIdx < p.savedRun.rounds.length);
         const isNext = n.ready && n.id === nextRecId && !cleared;
         const stars = p.stars ? '⭐'.repeat(p.stars) : '';
         const leftPct = (n.x / 360) * 100;
@@ -594,7 +662,7 @@ function renderLessonsMapView(root) {
             <div class="zz-banner-row">
                 <div>
                     <h2>Road to JLPT N5 → N4</h2>
-                    <p>Auto-saves every round • <strong>L1–L5 &amp; L26</strong> ready • ${voicesFound > 1 ? `${voicesFound} JP voices` : 'Male/Female pitch cast'}</p>
+                    <p>Auto-saves every round • <strong>L1–L5 &amp; L26–L34</strong> ready • ${voicesFound > 1 ? `${voicesFound} JP voices` : 'Male/Female pitch cast'}</p>
                 </div>
                 <button type="button" class="zz-start-cta" onclick="startLessonQuest(${nextRecId}, false)">▶ L${nextRecId}</button>
             </div>
@@ -637,8 +705,10 @@ function renderQuestView(root) {
         const r = lessonsState.rounds[lessonsState.roundIdx];
         if (r.type === 'match') stageHTML = renderMatchRound(r);
         else if (r.type === 'particle') stageHTML = renderParticleRound(r);
+        else if (r.type === 'listening') stageHTML = renderListeningRound(r);
         else if (r.type === 'sentence') stageHTML = renderSentenceRound(r);
         else if (r.type === 'roleplay') stageHTML = renderRoleplayRound(r);
+        else if (r.type === 'writing') stageHTML = renderWritingRound(r);
     }
 
     root.innerHTML = `
@@ -719,30 +789,13 @@ function renderTileStyle(colorIdx) {
 
 function renderSentenceRound(r) {
     const builtHTML = lessonsState.sbSelected.length
-        ? lessonsState.sbSelected.map((tok, i) => {
-            const isArmed = lessonsState.sbSwapIdx === i;
-            return `
-                <div class="lga-slate-wrap ${isArmed ? 'swap-armed' : ''}"
-                     draggable="true"
-                     ondragstart="onSlateDragStart(event, ${i})"
-                     ondragover="onSlateDragOver(event)"
-                     ondrop="onSlateDrop(event, ${i})"
-                     ondragend="onSlateDragEnd()">
-                    <button type="button" class="lga-tile slate ${isArmed ? 'swap-armed' : ''}"
-                            style="${renderTileStyle(tok.colorIdx)}"
-                            onclick="onPlacedTileTap(${i})">
-                        ${renderJpWithReading(tok.text, tok.reading)}
-                    </button>
-                    <button type="button" class="lga-slate-x" onclick="removeSentenceTile(${i})" aria-label="Remove">×</button>
-                </div>`;
-        }).join('')
+        ? lessonsState.sbSelected.map((tok, i) => `
+                <button type="button" class="lga-tile slate"
+                        style="${renderTileStyle(tok.colorIdx)}"
+                        onclick="removeSentenceTile(${i})">
+                    ${renderJpWithReading(tok.text, tok.reading)}
+                </button>`).join('')
         : '<span class="lga-slot-placeholder">Tap colorful slates below in order…</span>';
-
-    const swapHint = lessonsState.sbSelected.length >= 2
-        ? (lessonsState.sbSwapIdx !== null
-            ? '🔄 Tap another slate to swap positions!'
-            : '💡 Tap two placed slates (or drag) to swap order · × to remove')
-        : '';
 
     const usedIds = new Set(lessonsState.sbSelected.map(t => t.id));
     const poolHTML = lessonsState.sbPool.map(tok => {
@@ -761,12 +814,103 @@ function renderSentenceRound(r) {
             <div class="lga-type-pill sentence">🧩 Sentence Builder</div>
             <div class="lga-sb-en">“${escLsn(r.en)}”</div>
             <div class="lga-sb-tray">${builtHTML}</div>
-            ${swapHint ? `<div class="lga-swap-hint">${swapHint}</div>` : ''}
             <div class="lga-sb-pool">${poolHTML}</div>
             <div class="lga-sb-actions">
                 <button type="button" class="lsn-sec-btn" onclick="clearSentenceTiles()">Clear</button>
                 <button type="button" class="lsn-primary-btn" ${lessonsState.sbSelected.length === r.tokens.length ? '' : 'disabled'} onclick="checkSentenceRound()">Check Sentence ✓</button>
             </div>
+            <div class="lga-feedback" id="lgaFeedback"></div>
+        </div>
+    `;
+}
+
+function renderListeningRound(r) {
+    return `
+        <div class="lga-card">
+            <div class="lga-type-pill listening">🎧 Listening (聴解)</div>
+            <div class="lga-listen-box">
+                <button type="button" class="lga-listen-btn" onclick="playListeningAudio(false)">
+                    <span class="lga-listen-icon">${r.role === 'B' ? '👨' : '👩'} 🔊</span>
+                    <strong>Play Audio</strong>
+                </button>
+                <button type="button" class="lga-listen-btn slow" onclick="playListeningAudio(true)">
+                    <span>🐢</span>
+                    <strong>Slow (0.68×)</strong>
+                </button>
+            </div>
+            <div class="lga-listen-q">${escLsn(r.question || 'What did the speaker say?')}</div>
+            <div class="lsn-q-options">
+                ${r.options.map((opt, idx) => `
+                    <button type="button" class="lsn-q-opt lga-lis-opt" id="lga-lis-${idx}" onclick="answerListeningRound(${idx})">
+                        ${escLsn(opt)}
+                    </button>`).join('')}
+            </div>
+            <div class="lga-feedback" id="lgaFeedback"></div>
+        </div>
+    `;
+}
+
+function renderWritingRound(r) {
+    if (r.mode === 'type') {
+        return `
+            <div class="lga-card">
+                <div class="lga-type-pill writing">⌨️ Writing Check</div>
+                <div class="lga-write-prompt">
+                    <div class="lga-write-en">${escLsn(r.en)}</div>
+                    ${r.hint ? `<div class="lga-write-hint">💡 ${escLsn(r.hint)}</div>` : ''}
+                    <button type="button" class="lga-util-chip" onclick="speakLsn('${escLsn(r.reading || r.jp)}')">🔊 Hear pronunciation</button>
+                </div>
+                <input type="text" id="lgaWriteInput" class="lga-write-input" autocomplete="off" autocapitalize="off" spellcheck="false"
+                       placeholder="Type hiragana or romaji…"
+                       onkeydown="if(event.key==='Enter') checkWritingTypeRound()" />
+                <div class="lga-sb-actions">
+                    <button type="button" class="lsn-sec-btn" onclick="revealWritingTypeHint()">Show Answer</button>
+                    <button type="button" class="lsn-primary-btn" onclick="checkWritingTypeRound()">Check ✓</button>
+                </div>
+                <div class="lga-feedback" id="lgaFeedback"></div>
+            </div>
+        `;
+    }
+
+    // Canvas Draw Mode (Kanji / Word stroke practice — N5/N4 kanji only!)
+    const revealed = lessonsState.writeRevealed;
+    const lvlBadge = r.level ? `<span class="lga-kanji-lvl ${escLsn(r.level.toLowerCase())}">${escLsn(r.level.toUpperCase())}</span>` : '';
+    return `
+        <div class="lga-card">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <div class="lga-type-pill writing">✍️ Kanji Writing</div>
+                ${lvlBadge}
+            </div>
+            <div class="lga-write-prompt">
+                <div class="lga-write-en">${escLsn(r.en)}</div>
+                ${r.hint ? `<div class="lga-write-hint">💡 ${escLsn(r.hint)}</div>` : ''}
+            </div>
+            <div class="lga-write-canvas-wrap">
+                <canvas id="lgaWriteCanvas" class="lga-write-canvas" width="280" height="280"></canvas>
+            </div>
+            <div class="lga-write-tools">
+                <button type="button" class="lga-util-chip ${lessonsState.writeShowGuide ? 'active' : ''}" onclick="toggleWriteGuide()">
+                    ${lessonsState.writeShowGuide ? '👁 Guide ON' : '👁 Guide OFF'}
+                </button>
+                <button type="button" class="lga-util-chip" onclick="undoWriteStroke()">↶ Undo</button>
+                <button type="button" class="lga-util-chip" onclick="clearWriteCanvas()">🗑 Clear</button>
+                <button type="button" class="lga-util-chip" onclick="speakLsn('${escLsn(r.reading || r.jp)}')">🔊</button>
+            </div>
+            ${!revealed ? `
+                <button type="button" class="lsn-primary-btn" onclick="revealWriteCompare()">Done — Reveal &amp; Compare ✓</button>
+            ` : `
+                <div class="lga-write-compare">
+                    <div class="lga-wc-kanji">${escLsn(r.jp)}</div>
+                    <div class="lga-wc-info">
+                        <strong>${escLsn(r.reading)}</strong>
+                        <span>${escLsn(r.en)}</span>
+                    </div>
+                </div>
+                <div class="lga-sb-actions">
+                    <button type="button" class="lsn-sec-btn" onclick="gradeWriteDraw(false)">Still Learning</button>
+                    <button type="button" class="lsn-primary-btn" onclick="gradeWriteDraw(true)">Got It! ✓</button>
+                </div>
+            `}
             <div class="lga-feedback" id="lgaFeedback"></div>
         </div>
     `;
@@ -815,6 +959,7 @@ function finishRound(ok, msg) {
     // Save immediately after every single answer so progress is NEVER lost!
     const nextIdx = lessonsState.roundIdx + 1;
     const id = lessonsState.lessonId;
+    const curVer = (window.JLPT_LESSONS_DATA && window.JLPT_LESSONS_DATA[id] && window.JLPT_LESSONS_DATA[id].dataVersion) || 1;
     const prev = lessonsState.progress[id] || { bestScore: 0, stars: 0, cleared: false };
     if (nextIdx >= lessonsState.rounds.length) {
         const pct = Math.round((lessonsState.correctCount / Math.max(1, lessonsState.rounds.length)) * 100);
@@ -828,6 +973,7 @@ function finishRound(ok, msg) {
         lessonsState.progress[id] = {
             ...prev,
             savedRun: {
+                dataVersion: curVer,
                 rounds: lessonsState.rounds,
                 roundIdx: nextIdx,
                 score: lessonsState.score,
@@ -875,7 +1021,7 @@ function answerParticleRound(chosen, idx) {
     document.getElementById(`lga-orb-${rightIdx}`)?.classList.add('correct');
     if (!ok) document.getElementById(`lga-orb-${idx}`)?.classList.add('wrong');
     speakLsn(`${r.beforeR || r.before}${r.answer}${r.afterR || r.after}`, { role: 'A' });
-    finishRound(ok, `${ok ? '✓' : '✗'} <strong>${escLsn(r.answer)}</strong> — ${escLsn(r.explain)}`);
+    finishRound(ok, `${ok ? '✓' : '✗'} <strong>${escLsn(r.answer)}</strong> — ${escLsn(r.explain)}${r.en ? `<div class="lga-fb-en">“${escLsn(r.en)}”</div>` : ''}`);
 }
 
 function pickSentenceTile(id) {
@@ -883,75 +1029,18 @@ function pickSentenceTile(id) {
     const tok = lessonsState.sbPool.find(t => t.id === id);
     if (!tok || lessonsState.sbSelected.some(t => t.id === id)) return;
     speakLsn(tok.reading || tok.text);
-    lessonsState.sbSwapIdx = null;
     lessonsState.sbSelected.push(tok);
     renderLessonsView();
 }
 
-function swapPlacedTiles(i, j) {
-    if (lessonsState.locked || i === j) return;
-    const arr = lessonsState.sbSelected;
-    if (i < 0 || j < 0 || i >= arr.length || j >= arr.length) return;
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-    soundLsn('correct');
-    speakLsn(arr[j].reading || arr[j].text);
-    lessonsState.sbSwapIdx = null;
-    renderLessonsView();
-}
-
-function onPlacedTileTap(idx) {
-    if (lessonsState.locked) return;
-    if (lessonsState.sbSwapIdx === null) {
-        lessonsState.sbSwapIdx = idx;
-        const tok = lessonsState.sbSelected[idx];
-        if (tok) speakLsn(tok.reading || tok.text);
-        renderLessonsView();
-    } else if (lessonsState.sbSwapIdx === idx) {
-        lessonsState.sbSwapIdx = null;
-        renderLessonsView();
-    } else {
-        swapPlacedTiles(lessonsState.sbSwapIdx, idx);
-    }
-}
-
-function onSlateDragStart(e, idx) {
-    if (lessonsState.locked) return;
-    lessonsState.sbDragIdx = idx;
-    if (e.dataTransfer) {
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', String(idx));
-    }
-}
-
-function onSlateDragOver(e) {
-    e.preventDefault();
-}
-
-function onSlateDrop(e, targetIdx) {
-    e.preventDefault();
-    const fromIdx = lessonsState.sbDragIdx !== null
-        ? lessonsState.sbDragIdx
-        : parseInt(e.dataTransfer?.getData('text/plain') || '', 10);
-    lessonsState.sbDragIdx = null;
-    if (!isNaN(fromIdx) && fromIdx !== targetIdx) {
-        swapPlacedTiles(fromIdx, targetIdx);
-    }
-}
-
-function onSlateDragEnd() {
-    lessonsState.sbDragIdx = null;
-}
-
 function removeSentenceTile(idx) {
     if (lessonsState.locked) return;
-    lessonsState.sbSwapIdx = null;
     lessonsState.sbSelected.splice(idx, 1);
     renderLessonsView();
 }
 
 function clearSentenceTiles() {
     if (lessonsState.locked) return;
-    lessonsState.sbSwapIdx = null;
     lessonsState.sbSelected = [];
     renderLessonsView();
 }
@@ -963,7 +1052,200 @@ function checkSentenceRound() {
     const target = r.tokens.join('');
     const ok = built === target;
     speakLsn(r.fullR || r.full, { role: 'B' });
-    finishRound(ok, `${ok ? '✓ Perfect!' : '✗ Correct order:'} <strong>${renderJpWithReading(r.full, r.fullR)}</strong>`);
+    const replayBtn = `<button type="button" class="lga-util-chip" style="margin-top:6px;" onclick="speakLsn('${escLsn(r.fullR || r.full)}', { role: 'B' })">🔊 Replay</button>`;
+    finishRound(ok, `${ok ? '✓ Perfect!' : '✗ Correct order:'} <strong>${renderJpWithReading(r.full, r.fullR)}</strong><div class="lga-fb-en">“${escLsn(r.en)}”</div>${replayBtn}`);
+}
+
+/* ============================================================================
+ * LISTENING (聴解) HANDLERS
+ * ============================================================================ */
+function playListeningAudio(slow) {
+    const r = lessonsState.rounds[lessonsState.roundIdx];
+    if (!r || r.type !== 'listening') return;
+    speakLsn(r.reading || r.jp, {
+        role: r.role || 'A',
+        rate: slow ? 0.68 : (r.role === 'B' ? 0.88 : 0.96)
+    });
+}
+
+function answerListeningRound(idx) {
+    if (lessonsState.locked) return;
+    const r = lessonsState.rounds[lessonsState.roundIdx];
+    const ok = idx === r.answer;
+    document.querySelectorAll('.lga-lis-opt').forEach(b => { b.disabled = true; });
+    document.getElementById(`lga-lis-${r.answer}`)?.classList.add('correct');
+    if (!ok) document.getElementById(`lga-lis-${idx}`)?.classList.add('wrong');
+    const rightOptEn = r.options[r.answer] || '';
+    const replay = `<button type="button" class="lga-util-chip" style="margin-top:6px;" onclick="playListeningAudio(false)">🔊 Replay</button>`;
+    finishRound(ok, `${ok ? '✓ Good ear!' : '✗ Listen again:'} <strong>${renderJpWithReading(r.jp, r.reading)}</strong><div class="lga-fb-en"><strong>Meaning:</strong> “${escLsn(r.en || rightOptEn)}”</div>${rightOptEn && r.en && rightOptEn !== r.en ? `<div class="lga-fb-en"><strong>Answer:</strong> ${escLsn(rightOptEn)}</div>` : ''}${r.explain ? `<div class="lga-fb-note">💡 ${escLsn(r.explain)}</div>` : ''}${replay}`);
+}
+
+/* ============================================================================
+ * WRITING (CANVAS DRAW + ACTIVE-RECALL TYPE) HANDLERS
+ * ============================================================================ */
+function normalizeAnswerStr(str) {
+    return kataToHira(String(str || ''))
+        .toLowerCase()
+        .replace(/[\s　。、！？?!.,~〜\-ー'’"“”]/g, '');
+}
+
+function checkWritingTypeRound() {
+    if (lessonsState.locked) return;
+    const r = lessonsState.rounds[lessonsState.roundIdx];
+    const inp = document.getElementById('lgaWriteInput');
+    const raw = (inp ? inp.value : '').trim();
+    if (!raw) {
+        if (inp) inp.focus();
+        return;
+    }
+    const norm = normalizeAnswerStr(raw);
+    const accepted = [r.jp, r.reading, ...(r.accept || [])].map(normalizeAnswerStr).filter(Boolean);
+    const ok = accepted.includes(norm);
+    if (inp) inp.disabled = true;
+    speakLsn(r.reading || r.jp);
+    finishRound(ok, `${ok ? '✓ Great writing!' : '✗ Answer:'} <strong>${renderJpWithReading(r.jp, r.reading)}</strong> <span class="lga-fb-read">(${escLsn(r.reading)})</span><div class="lga-fb-en">${escLsn(r.en)}</div>`);
+}
+
+function revealWritingTypeHint() {
+    if (lessonsState.locked) return;
+    const r = lessonsState.rounds[lessonsState.roundIdx];
+    const inp = document.getElementById('lgaWriteInput');
+    if (inp) inp.disabled = true;
+    speakLsn(r.reading || r.jp);
+    finishRound(false, `Answer: <strong>${renderJpWithReading(r.jp, r.reading)}</strong> <span class="lga-fb-read">(${escLsn(r.reading)})</span><div class="lga-fb-en">${escLsn(r.en)}</div>`);
+}
+
+function drawWriteCanvasFrame() {
+    const canvas = document.getElementById('lgaWriteCanvas');
+    if (!canvas) return;
+    const r = lessonsState.rounds[lessonsState.roundIdx];
+    if (!r || r.type !== 'writing' || r.mode === 'type') return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    // Background
+    ctx.fillStyle = isDark ? '#1e293b' : '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+
+    // Traditional 田 practice crosshair grid
+    ctx.save();
+    ctx.strokeStyle = isDark ? 'rgba(148,163,184,0.28)' : 'rgba(108,92,231,0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+    ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Faint ghost guide text (handles 1 or 2 kanji nicely)
+    if (lessonsState.writeShowGuide && r.jp) {
+        const len = Array.from(r.jp).length;
+        const fontSize = len <= 1 ? Math.round(w * 0.68) : len === 2 ? Math.round(w * 0.42) : Math.round(w * 0.28);
+        ctx.save();
+        ctx.fillStyle = isDark ? 'rgba(226,232,240,0.16)' : 'rgba(108,92,231,0.14)';
+        ctx.font = `700 ${fontSize}px "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(r.jp, w / 2, h / 2 + fontSize * 0.04);
+        ctx.restore();
+    }
+
+    // User strokes
+    ctx.save();
+    ctx.strokeStyle = isDark ? '#f8fafc' : '#1e1b4b';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const stroke of (lessonsState.writeStrokes || [])) {
+        if (!stroke.length) continue;
+        ctx.beginPath();
+        ctx.moveTo(stroke[0].x, stroke[0].y);
+        for (let i = 1; i < stroke.length; i++) {
+            ctx.lineTo(stroke[i].x, stroke[i].y);
+        }
+        if (stroke.length === 1) ctx.lineTo(stroke[0].x + 0.1, stroke[0].y + 0.1);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function bindWritingCanvasIfNeeded() {
+    const canvas = document.getElementById('lgaWriteCanvas');
+    if (!canvas) return;
+    drawWriteCanvasFrame();
+    if (canvas.dataset.bound === '1') return;
+    canvas.dataset.bound = '1';
+
+    let drawing = false;
+    let curStroke = null;
+    const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+        return {
+            x: (pt.clientX - rect.left) * (canvas.width / rect.width),
+            y: (pt.clientY - rect.top) * (canvas.height / rect.height)
+        };
+    };
+    const start = (e) => {
+        if (lessonsState.locked) return;
+        e.preventDefault();
+        drawing = true;
+        curStroke = [getPos(e)];
+        lessonsState.writeStrokes.push(curStroke);
+        drawWriteCanvasFrame();
+    };
+    const move = (e) => {
+        if (!drawing || !curStroke) return;
+        e.preventDefault();
+        curStroke.push(getPos(e));
+        drawWriteCanvasFrame();
+    };
+    const end = () => {
+        drawing = false;
+        curStroke = null;
+    };
+
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, { passive: false });
+    canvas.addEventListener('touchmove', move, { passive: false });
+    canvas.addEventListener('touchend', end);
+}
+
+function toggleWriteGuide() {
+    lessonsState.writeShowGuide = !lessonsState.writeShowGuide;
+    renderLessonsView();
+}
+
+function undoWriteStroke() {
+    if (lessonsState.writeStrokes.length) {
+        lessonsState.writeStrokes.pop();
+        drawWriteCanvasFrame();
+    }
+}
+
+function clearWriteCanvas() {
+    lessonsState.writeStrokes = [];
+    drawWriteCanvasFrame();
+}
+
+function revealWriteCompare() {
+    if (lessonsState.locked) return;
+    const r = lessonsState.rounds[lessonsState.roundIdx];
+    lessonsState.writeRevealed = true;
+    speakLsn(r.reading || r.jp);
+    renderLessonsView();
+}
+
+function gradeWriteDraw(gotIt) {
+    if (lessonsState.locked) return;
+    const r = lessonsState.rounds[lessonsState.roundIdx];
+    finishRound(gotIt, `${gotIt ? '✓ Nice handwriting!' : 'Keep practicing!'} <strong>${escLsn(r.jp)}</strong> (${escLsn(r.reading)})<div class="lga-fb-en">${escLsn(r.en)}</div>`);
 }
 
 function answerRoleplayRound(idx) {
@@ -973,9 +1255,11 @@ function answerRoleplayRound(idx) {
     document.querySelectorAll('.lsn-q-opt').forEach(b => { b.disabled = true; });
     document.getElementById(`lga-rp-${r.answer}`)?.classList.add('correct');
     if (!ok) document.getElementById(`lga-rp-${idx}`)?.classList.add('wrong');
-    const ansRead = (r.optReadings && r.optReadings[r.answer]) || r.options[r.answer];
+    const ansText = r.options[r.answer];
+    const ansRead = (r.optReadings && r.optReadings[r.answer]) || ansText;
+    const ansEn = (r.optEn && r.optEn[r.answer]) || '';
     speakLsn(ansRead, { role: 'B' });
-    finishRound(ok, `${ok ? '✓ Natural reply!' : '✗ Best reply:'} <strong>${escLsn(r.options[r.answer])}</strong>`);
+    finishRound(ok, `${ok ? '✓ Natural reply!' : '✗ Best reply:'} <strong>${renderJpWithReading(ansText, ansRead)}</strong>${ansEn ? `<div class="lga-fb-en"><strong>Meaning:</strong> “${escLsn(ansEn)}”</div>` : ''}${r.en ? `<div class="lga-fb-note">👩 “${escLsn(r.en)}”</div>` : ''}`);
 }
 
 function advanceQuestRound() {
@@ -1023,18 +1307,99 @@ function renderQuestSummary(lesson) {
 }
 
 function renderNotesDrawer(lesson) {
+    const hasRenshuu = !!lesson.renshuu;
+    const activeTab = (lessonsState.notesTab === 'renshuu' && !hasRenshuu) ? 'grammar' : lessonsState.notesTab;
+
     let body = '';
-    if (lessonsState.notesTab === 'words') {
-        body = `<div class="lsn-word-list">${lesson.vocab.map(w => `
-            <div class="lsn-word-card" onclick="speakLsn('${escLsn(w.reading || w.jp)}')">
-                <div>
-                    <div class="lsn-word-jp">${renderJpWithReading(w.jp, w.reading)}</div>
-                    <div class="lsn-word-en">${escLsn(w.en)}</div>
-                    ${w.polite && w.dict ? `<div class="lsn-verb-pair"><span class="lsn-vp polite">ます: ${escLsn(w.polite)}</span><span class="lsn-vp dict">dict: ${escLsn(w.dict)}</span></div>` : ''}
-                </div>
-                <span class="lsn-mini-spk">🔊</span>
-            </div>`).join('')}</div>`;
-    } else if (lessonsState.notesTab === 'dialogue') {
+    if (activeTab === 'words') {
+        const hasCats = lesson.vocab.some(w => w.cat);
+        if (hasCats) {
+            const groups = [];
+            const seen = new Map();
+            for (const w of lesson.vocab) {
+                const c = w.cat || 'Vocabulary';
+                if (!seen.has(c)) {
+                    const arr = [];
+                    seen.set(c, arr);
+                    groups.push([c, arr]);
+                }
+                seen.get(c).push(w);
+            }
+            body = groups.map(([cat, items]) => `
+                <div class="lsn-cat-header">${escLsn(cat)} <span>(${items.length})</span></div>
+                <div class="lsn-word-list" style="margin-bottom:10px;">${items.map(w => `
+                    <div class="lsn-word-card" onclick="speakLsn('${escLsn(w.reading || w.jp)}')">
+                        <div>
+                            <div class="lsn-word-jp">${renderJpWithReading(w.jp, w.reading)}</div>
+                            <div class="lsn-word-en">${escLsn(w.en)}</div>
+                            ${w.polite && w.dict ? `<div class="lsn-verb-pair"><span class="lsn-vp polite">ます: ${escLsn(w.polite)}</span><span class="lsn-vp dict">dict: ${escLsn(w.dict)}</span></div>` : ''}
+                        </div>
+                        <span class="lsn-mini-spk">🔊</span>
+                    </div>`).join('')}</div>`).join('');
+        } else {
+            body = `<div class="lsn-word-list">${lesson.vocab.map(w => `
+                <div class="lsn-word-card" onclick="speakLsn('${escLsn(w.reading || w.jp)}')">
+                    <div>
+                        <div class="lsn-word-jp">${renderJpWithReading(w.jp, w.reading)}</div>
+                        <div class="lsn-word-en">${escLsn(w.en)}</div>
+                        ${w.polite && w.dict ? `<div class="lsn-verb-pair"><span class="lsn-vp polite">ます: ${escLsn(w.polite)}</span><span class="lsn-vp dict">dict: ${escLsn(w.dict)}</span></div>` : ''}
+                    </div>
+                    <span class="lsn-mini-spk">🔊</span>
+                </div>`).join('')}</div>`;
+        }
+    } else if (activeTab === 'renshuu' && hasRenshuu) {
+        const rs = lesson.renshuu;
+        const aHtml = (rs.a || []).map(sec => `
+            <div class="lsn-renshuu-card">
+                <div class="lsn-renshuu-sec">${escLsn(sec.title)}</div>
+                <div class="lsn-g-ex-list">${(sec.items || []).map(ex => `
+                    <div class="lsn-ex-row" onclick="speakLsn('${escLsn(ex.reading || ex.jp)}')">
+                        <div>
+                            <div class="lsn-ex-jp">${renderJpWithReading(ex.jp, ex.reading)}</div>
+                            <div class="lsn-ex-en">${escLsn(ex.en)}</div>
+                        </div>
+                        <span class="lsn-mini-spk">🔊</span>
+                    </div>`).join('')}</div>
+            </div>`).join('');
+        const bHtml = (rs.b || []).length ? `
+            <div class="lsn-renshuu-card">
+                <div class="lsn-renshuu-sec">練習B · Practice Sentences</div>
+                <div class="lsn-g-ex-list">${rs.b.map((ex, idx) => `
+                    <div class="lsn-ex-row" onclick="speakLsn('${escLsn(ex.reading || ex.jp)}')">
+                        <div>
+                            <div class="lsn-ex-jp"><span class="lsn-b-idx">${idx + 1}.</span> ${renderJpWithReading(ex.jp, ex.reading)}</div>
+                            <div class="lsn-ex-en">${escLsn(ex.en)}</div>
+                        </div>
+                        <span class="lsn-mini-spk">🔊</span>
+                    </div>`).join('')}</div>
+            </div>` : '';
+        const cHtml = (rs.c || []).map(dlg => `
+            <div class="lsn-renshuu-card">
+                <div class="lsn-renshuu-sec">${escLsn(dlg.title)}</div>
+                <div class="lsn-d-lines">${(dlg.lines || []).map(l => `
+                    <div class="lsn-d-line ${l.speaker === 'A' ? 'spk-a' : 'spk-b'}" onclick="speakLsn('${escLsn(l.reading || l.jp)}', { role: '${escLsn(l.speaker)}' })">
+                        <span class="lsn-d-spk">${l.speaker === 'A' ? '👩' : '👨'}</span>
+                        <div class="lsn-d-body">
+                            <div class="lsn-ex-jp">${renderJpWithReading(l.jp, l.reading)}</div>
+                            <div class="lsn-ex-en">${escLsn(l.en)}</div>
+                        </div>
+                        <span class="lsn-mini-spk">🔊</span>
+                    </div>`).join('')}</div>
+            </div>`).join('');
+        const cultHtml = rs.culture ? `
+            <div class="lsn-renshuu-card culture">
+                <div class="lsn-renshuu-sec">🗾 ${escLsn(rs.culture.title)}</div>
+                <div class="lsn-g-ex-list">${(rs.culture.items || []).map(it => `
+                    <div class="lsn-ex-row" onclick="speakLsn('${escLsn(it.reading || it.jp)}')">
+                        <div>
+                            <div class="lsn-ex-jp">${it.icon || ''} ${renderJpWithReading(it.jp, it.reading)}</div>
+                            <div class="lsn-ex-en">${escLsn(it.en)}</div>
+                        </div>
+                        <span class="lsn-mini-spk">🔊</span>
+                    </div>`).join('')}</div>
+            </div>` : '';
+        body = `<div class="lsn-grammar-list">${aHtml}${bHtml}${cHtml}${cultHtml}</div>`;
+    } else if (activeTab === 'dialogue') {
         const d = lesson.dialogue;
         body = `
             <div class="lsn-d-head" style="margin-bottom:8px;">
@@ -1055,7 +1420,25 @@ function renderNotesDrawer(lesson) {
             <div class="lsn-grammar-card">
                 <div class="lsn-g-head"><span class="lsn-g-num">${i + 1}</span><div><div class="lsn-g-pattern">${escLsn(g.pattern)}</div><div class="lsn-g-meaning">${escLsn(g.meaning)}</div></div></div>
                 <div class="lsn-g-formula">${escLsn(g.formula)}</div>
+                ${g.table ? `
+                    <div class="lsn-conj-table">
+                        ${g.table.map(row => `
+                            <div class="lsn-conj-row">
+                                <strong>${escLsn(row.type)}</strong>
+                                <span>${escLsn(row.plain)}</span>
+                                <em>${escLsn(row.form)}</em>
+                            </div>`).join('')}
+                    </div>` : ''}
                 <p class="lsn-g-note">💡 ${escLsn(g.note)}</p>
+                ${(g.examples && g.examples.length) ? `
+                    <div class="lsn-g-ex-list">${g.examples.map(ex => `
+                        <div class="lsn-ex-row" onclick="speakLsn('${escLsn(ex.reading || ex.jp)}')">
+                            <div>
+                                <div class="lsn-ex-jp">${renderJpWithReading(ex.jp, ex.reading)}</div>
+                                <div class="lsn-ex-en">${escLsn(ex.en)}</div>
+                            </div>
+                            <span class="lsn-mini-spk">🔊</span>
+                        </div>`).join('')}</div>` : ''}
             </div>`).join('')}</div>`;
     }
 
@@ -1069,10 +1452,11 @@ function renderNotesDrawer(lesson) {
                         <button type="button" class="lga-drawer-close" onclick="toggleLessonNotes(false)">✕</button>
                     </div>
                 </div>
-                <div class="lga-drawer-tabs">
-                    <button type="button" class="${lessonsState.notesTab === 'grammar' ? 'active' : ''}" onclick="setLessonNotesTab('grammar')">Grammar</button>
-                    <button type="button" class="${lessonsState.notesTab === 'words' ? 'active' : ''}" onclick="setLessonNotesTab('words')">Words (${lesson.vocab.length})</button>
-                    <button type="button" class="${lessonsState.notesTab === 'dialogue' ? 'active' : ''}" onclick="setLessonNotesTab('dialogue')">Dialogue</button>
+                <div class="lga-drawer-tabs ${hasRenshuu ? 'tabs-4' : ''}">
+                    <button type="button" class="${activeTab === 'grammar' ? 'active' : ''}" onclick="setLessonNotesTab('grammar')">Grammar</button>
+                    <button type="button" class="${activeTab === 'words' ? 'active' : ''}" onclick="setLessonNotesTab('words')">Words (${lesson.vocab.length})</button>
+                    ${hasRenshuu ? `<button type="button" class="${activeTab === 'renshuu' ? 'active' : ''}" onclick="setLessonNotesTab('renshuu')">Renshuu</button>` : ''}
+                    <button type="button" class="${activeTab === 'dialogue' ? 'active' : ''}" onclick="setLessonNotesTab('dialogue')">Dialogue</button>
                 </div>
                 <div class="lga-drawer-body">${body}</div>
             </div>
