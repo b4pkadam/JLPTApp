@@ -42,7 +42,13 @@ window.JLPT_LESSONS_CATALOG = [
     { id: 31, level: 'n4', titleEn: 'Intentions & Future Plans', titleJp: '〜ようと思っています・つもり', ready: true },
     { id: 32, level: 'n4', titleEn: 'Advice & Predictions', titleJp: '〜たほうがいい・でしょう', ready: true },
     { id: 33, level: 'n4', titleEn: 'Commands, Signs & Messages', titleJp: '命令形・禁止形・意味', ready: true },
-    { id: 34, level: 'n4', titleEn: 'As Shown, After & Without', titleJp: '〜とおりに・〜あとで・〜ないで', ready: true }
+    { id: 34, level: 'n4', titleEn: 'As Shown, After & Without', titleJp: '〜とおりに・〜あとで・〜ないで', ready: true },
+    { id: 35, level: 'n4', titleEn: 'Conditionals & Advice', titleJp: '〜ば・〜なら・〜ば〜ほど', ready: true },
+    { id: 36, level: 'n4', titleEn: 'So That, Becoming & Habits', titleJp: '〜ように・〜ようになる・〜ようにしている', ready: true },
+    { id: 37, level: 'n4', titleEn: 'Passive Voice & World Facts', titleJp: '受身形（〜られる・〜によって）', ready: true },
+    { id: 38, level: 'n4', titleEn: 'Nominalizing Actions with の', titleJp: '〜のは・〜のが・〜のを', ready: true },
+    { id: 39, level: 'n4', titleEn: 'Reasons, Feelings & Disasters', titleJp: '〜て・〜で・〜ので', ready: true },
+    { id: 40, level: 'n4', titleEn: 'Embedded Questions & Trying Out', titleJp: '〜か・〜かどうか・〜てみます', ready: true }
 ];
 
 window.JLPT_LESSONS_DATA = window.JLPT_LESSONS_DATA || {};

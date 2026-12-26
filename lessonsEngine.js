@@ -19,6 +19,7 @@ const PARTICLE_COLORS = {
     'じゃ': { bg: '#ffe4e6', text: '#be123c', border: '#fb7185' },
     'を': { bg: '#bfdbfe', text: '#1e40af', border: '#3b82f6' },
     'に': { bg: '#dcfce7', text: '#15803d', border: '#4ade80' },
+    'が': { bg: '#e0e7ff', text: '#3730a3', border: '#818cf8' },
     'へ': { bg: '#ccfbf1', text: '#0f766e', border: '#2dd4bf' },
     'で': { bg: '#ffedd5', text: '#c2410c', border: '#fb923c' },
     'と': { bg: '#e0e7ff', text: '#4338ca', border: '#818cf8' },
@@ -62,10 +63,12 @@ const lessonsState = {
     streak: 0,
     bestStreak: 0,
     locked: false,
+    lastFeedback: null,
     // Sentence builder working slots
     sbSelected: [],
     sbPool: [],
-    // Writing canvas state (per draw round)
+    // Writing / Hiragana choice state (default: hiragana options instead of writing!)
+    writeMode: 'hiragana',
     writeStrokes: [],
     writeShowGuide: true,
     writeRevealed: false,
@@ -205,10 +208,103 @@ function speakLsn(text, opts = {}) {
     } catch (_) {}
 }
 
-function soundLsn(type) {
-    if (typeof playSound === 'function') {
-        try { playSound(type); } catch (_) {}
+let lsnAudioCtx = null;
+
+function getLsnAudioCtx() {
+    if (typeof window === 'undefined') return null;
+    if (typeof audioContext !== 'undefined' && audioContext && audioContext.state !== 'closed') {
+        return audioContext;
     }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!lsnAudioCtx || lsnAudioCtx.state === 'closed') {
+        try { lsnAudioCtx = new AC(); } catch (_) { return null; }
+    }
+    return lsnAudioCtx;
+}
+
+function withRunningLsnAudio(fn) {
+    const ctx = getLsnAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'running') {
+        try { fn(ctx); } catch (_) {}
+        return;
+    }
+    try {
+        const p = ctx.resume();
+        if (p && typeof p.then === 'function') {
+            p.then(() => {
+                if (ctx.state === 'running') {
+                    try { fn(ctx); } catch (_) {}
+                }
+            }).catch(() => {});
+        } else {
+            try { fn(ctx); } catch (_) {}
+        }
+    } catch (_) {}
+}
+
+// Unlock audio on first gesture anywhere on the page
+if (typeof document !== 'undefined' && document.addEventListener) {
+    const unlockLsn = () => {
+        const ctx = getLsnAudioCtx();
+        if (ctx && ctx.state === 'suspended') {
+            try { ctx.resume(); } catch (_) {}
+        }
+    };
+    document.addEventListener('pointerdown', unlockLsn, { once: true, passive: true });
+}
+
+function playLsnTone(ctx, freq, startOffset, duration, gainPeak = 0.28, wave = 'triangle', slideTo = null) {
+    const t0 = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duration);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(gainPeak, t0 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.03);
+}
+
+function soundLsn(type, streak = 0) {
+    withRunningLsnAudio((ctx) => {
+        if (type === 'correct') {
+            const lift = Math.min(streak, 6) * 0.025;
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach((f, i) => {
+                playLsnTone(ctx, f * (1 + lift), i * 0.065, 0.3, 0.28, 'triangle');
+                if (i === notes.length - 1) {
+                    playLsnTone(ctx, f * (1 + lift) * 2, i * 0.065, 0.24, 0.1, 'sine');
+                }
+            });
+        } else if (type === 'coin') {
+            playLsnTone(ctx, 987.77, 0, 0.11, 0.24, 'sine');
+            playLsnTone(ctx, 1318.51, 0.07, 0.24, 0.26, 'sine');
+        } else if (type === 'wrong') {
+            playLsnTone(ctx, 311.13, 0, 0.18, 0.25, 'triangle', 277.18);
+            playLsnTone(ctx, 233.08, 0.14, 0.28, 0.25, 'triangle', 196.0);
+        } else if (type === 'combo') {
+            const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+            notes.forEach((f, i) => {
+                playLsnTone(ctx, f, i * 0.065, 0.38, 0.26, 'triangle');
+                playLsnTone(ctx, f * 1.5, i * 0.065 + 0.01, 0.26, 0.08, 'sine');
+            });
+        } else if (type === 'levelup') {
+            const seq = [
+                [523.25, 0, 0.2], [659.25, 0.11, 0.2], [783.99, 0.22, 0.2],
+                [1046.5, 0.34, 0.5], [783.99, 0.48, 0.24], [1046.5, 0.62, 0.62]
+            ];
+            seq.forEach(([f, t, d]) => {
+                playLsnTone(ctx, f, t, d, 0.28, 'triangle');
+                playLsnTone(ctx, f * 2, t, d * 0.8, 0.09, 'sine');
+            });
+        }
+    });
 }
 
 function stopLsnAudio() {
@@ -252,12 +348,32 @@ function buildLessonRounds(lesson) {
         };
     });
 
-    // 2. Particle Catcher for EVERY particle prompt
+    // 2. Particle & Grammar Form Fill-in for EVERY prompt
     const particleBucket = shuffleLsn((pack.particles || []).map(p => ({
         type: 'particle',
         ...p,
+        kind: p.kind || (p.answer && p.answer.length > 2 ? 'grammar' : 'particle'),
         options: shuffleLsn(p.options)
     })));
+
+    // 2b. BIG Interactive Renshuu (れんしゅう) Practice questions
+    const renshuuBucket = shuffleLsn((pack.renshuu || []).map(q => {
+        const zipped = q.options.map((text, i) => ({
+            text,
+            isAnswer: i === q.answer
+        }));
+        const shuffled = shuffleLsn(zipped);
+        return {
+            type: 'renshuu',
+            tag: q.tag || 'れんしゅう',
+            prompt: q.prompt,
+            reading: q.reading || '',
+            en: q.en || '',
+            options: shuffled.map(x => x.text),
+            answer: shuffled.findIndex(x => x.isAnswer),
+            explain: q.explain || ''
+        };
+    }));
 
     // 3. Listening (聴解) audio-only comprehension rounds
     const listeningBucket = shuffleLsn((pack.listening || []).map(l => {
@@ -306,10 +422,36 @@ function buildLessonRounds(lesson) {
         };
     }));
 
-    // 6. Writing (Canvas Draw + Active-Recall Type) rounds interleaved smoothly
+    // 6. Kanji → Hiragana Options (with optional Draw/Type toggle!)
     const rawWrite = pack.writing || [];
-    const drawItems = shuffleLsn(rawWrite.filter(w => w.mode === 'draw').map(w => ({ type: 'writing', ...w })));
-    const typeItems = shuffleLsn(rawWrite.filter(w => w.mode !== 'draw').map(w => ({ type: 'writing', ...w })));
+    const allReadingPool = Array.from(new Set([
+        ...rawWrite.map(w => (w.reading || '').split('/')[0].trim()).filter(Boolean),
+        ...(lesson.vocab || []).map(v => String(v.reading || '').trim()).filter(Boolean)
+    ]));
+    const attachHiraChoices = (w) => {
+        const correct = String(w.reading || '').split('/')[0].trim();
+        let choices;
+        if (Array.isArray(w.hiraganaOptions) && w.hiraganaOptions.length >= 2) {
+            choices = w.hiraganaOptions.slice(0, 4);
+            if (!choices.includes(correct) && correct) choices[0] = correct;
+        } else {
+            const distractors = shuffleLsn(allReadingPool.filter(r => r !== correct && Math.abs(r.length - correct.length) <= 4)).slice(0, 3);
+            while (distractors.length < 3) {
+                const fallback = allReadingPool.find(r => r !== correct && !distractors.includes(r));
+                if (!fallback) break;
+                distractors.push(fallback);
+            }
+            choices = [correct, ...distractors].filter(Boolean);
+        }
+        return {
+            type: 'writing',
+            ...w,
+            hiraCorrect: correct,
+            hiraOptions: shuffleLsn(Array.from(new Set(choices)))
+        };
+    };
+    const drawItems = shuffleLsn(rawWrite.filter(w => w.mode === 'draw').map(attachHiraChoices));
+    const typeItems = shuffleLsn(rawWrite.filter(w => w.mode !== 'draw').map(attachHiraChoices));
     const writingBucket = [];
     const wMax = Math.max(drawItems.length, typeItems.length);
     for (let i = 0; i < wMax; i++) {
@@ -331,9 +473,10 @@ function buildLessonRounds(lesson) {
 
     const result = [];
     if (totalMatches === 0) {
-        const maxLen = Math.max(particleBucket.length, listeningBucket.length, sentenceBucket.length, roleplayBucket.length, writingBucket.length);
+        const maxLen = Math.max(particleBucket.length, renshuuBucket.length, listeningBucket.length, sentenceBucket.length, roleplayBucket.length, writingBucket.length);
         for (let i = 0; i < maxLen; i++) {
             if (particleBucket[i]) result.push(particleBucket[i]);
+            if (renshuuBucket[i]) result.push(renshuuBucket[i]);
             if (listeningBucket[i]) result.push(listeningBucket[i]);
             if (sentenceBucket[i]) result.push(sentenceBucket[i]);
             if (roleplayBucket[i]) result.push(roleplayBucket[i]);
@@ -345,10 +488,11 @@ function buildLessonRounds(lesson) {
     const tagged = [
         ...matchBucket.map((item, idx) => ({ order: idx + 0.0, item })),
         ...placeEvenly(particleBucket, 1),
-        ...placeEvenly(listeningBucket, 2),
-        ...placeEvenly(sentenceBucket, 3),
-        ...placeEvenly(roleplayBucket, 4),
-        ...placeEvenly(writingBucket, 5)
+        ...placeEvenly(renshuuBucket, 2),
+        ...placeEvenly(listeningBucket, 3),
+        ...placeEvenly(sentenceBucket, 4),
+        ...placeEvenly(roleplayBucket, 5),
+        ...placeEvenly(writingBucket, 6)
     ];
     tagged.sort((a, b) => a.order - b.order);
     return tagged.map(t => t.item);
@@ -399,6 +543,7 @@ function restartCurrentLesson() {
 function prepareCurrentRound() {
     const r = lessonsState.rounds[lessonsState.roundIdx];
     lessonsState.locked = false;
+    lessonsState.lastFeedback = null;
     if (r && r.type === 'sentence') {
         lessonsState.sbSelected = [];
         lessonsState.sbPool = shuffleLsn(r.tokens.map((t, idx) => ({
@@ -408,6 +553,7 @@ function prepareCurrentRound() {
             colorIdx: idx % TILE_PALETTES.length
         })));
     } else if (r && r.type === 'writing') {
+        lessonsState.writeMode = 'hiragana';
         lessonsState.writeStrokes = [];
         lessonsState.writeShowGuide = true;
         lessonsState.writeRevealed = false;
@@ -662,7 +808,7 @@ function renderLessonsMapView(root) {
             <div class="zz-banner-row">
                 <div>
                     <h2>Road to JLPT N5 → N4</h2>
-                    <p>Auto-saves every round • <strong>L1–L5 &amp; L26–L34</strong> ready • ${voicesFound > 1 ? `${voicesFound} JP voices` : 'Male/Female pitch cast'}</p>
+                    <p>Auto-saves every round • <strong>L1–L5 &amp; L26–L40</strong> ready • ${voicesFound > 1 ? `${voicesFound} JP voices` : 'Male/Female pitch cast'}</p>
                 </div>
                 <button type="button" class="zz-start-cta" onclick="startLessonQuest(${nextRecId}, false)">▶ L${nextRecId}</button>
             </div>
@@ -705,6 +851,7 @@ function renderQuestView(root) {
         const r = lessonsState.rounds[lessonsState.roundIdx];
         if (r.type === 'match') stageHTML = renderMatchRound(r);
         else if (r.type === 'particle') stageHTML = renderParticleRound(r);
+        else if (r.type === 'renshuu') stageHTML = renderRenshuuRound(r);
         else if (r.type === 'listening') stageHTML = renderListeningRound(r);
         else if (r.type === 'sentence') stageHTML = renderSentenceRound(r);
         else if (r.type === 'roleplay') stageHTML = renderRoleplayRound(r);
@@ -721,33 +868,56 @@ function renderQuestView(root) {
         <div class="lga-hud-bar">
             <span class="lga-hud-step">${Math.min(lessonsState.roundIdx + 1, total)}/${total}</span>
             <div class="lga-hud-track"><div style="width:${pctDone}%"></div></div>
-            <span class="lga-hud-streak">🔥${lessonsState.streak} · ⭐${lessonsState.score}</span>
+            <div class="lga-hud-badges">
+                <span class="lga-streak-pill ${lessonsState.streak >= 3 ? 'hot' : ''}" id="lgaStreakPill">🔥 ${lessonsState.streak}</span>
+                <span class="lga-score-pill" id="lgaScorePill">🪙 <span id="lgaScoreVal">${lessonsState.score}</span></span>
+            </div>
         </div>
 
         ${utilBar}
         <div class="lga-stage">${stageHTML}</div>
         ${lessonsState.notesOpen ? renderNotesDrawer(lesson) : ''}
     `;
+
+    // Preserve active feedback + Next Round button if the view re-renders while locked (e.g. furigana toggle)
+    if (lessonsState.locked && lessonsState.lastFeedback) {
+        const fb = document.getElementById('lgaFeedback');
+        if (fb) {
+            fb.className = `lga-feedback show ${lessonsState.lastFeedback.ok ? 'ok' : 'bad'}`;
+            fb.innerHTML = lessonsState.lastFeedback.html;
+        }
+    }
 }
+
+const CHOICE_LETTERS = ['A', 'B', 'C', 'D'];
 
 function renderMatchRound(r) {
     const t = r.target;
     const isVerb = !!(t.polite && t.dict);
     return `
-        <div class="lga-card">
-            <div class="lga-type-pill match">⚡ Speed Match</div>
-            <div class="lga-match-prompt" onclick="speakLsn('${escLsn(t.reading || t.jp)}')">
-                <div class="lga-jp-hero">${renderJpWithReading(t.jp, t.reading)}</div>
-                ${isVerb ? `
-                    <div class="lsn-verb-pair" style="justify-content:center;">
-                        <span class="lsn-vp polite">ます: ${escLsn(t.polite)}</span>
-                        <span class="lsn-vp dict">dict: ${escLsn(t.dict)}</span>
-                    </div>` : ''}
-                <span class="lga-tap-audio">🔊 Tap to hear</span>
+        <div class="lga-card arcade">
+            <div class="lga-hero-frame theme-match" onclick="speakLsn('${escLsn(t.reading || t.jp)}')">
+                <div class="lga-hero-glass">
+                    <div class="lga-hero-meta">
+                        <div class="lga-hero-meta-left">
+                            <span class="lga-hero-badge">⚡ Speed Match</span>
+                            ${t.cat ? `<span class="lga-hero-subbadge">${escLsn(t.cat)}</span>` : ''}
+                        </div>
+                        <button type="button" class="lga-hero-speak" onclick="event.stopPropagation();speakLsn('${escLsn(t.reading || t.jp)}')" aria-label="Play audio">🔊</button>
+                    </div>
+                    <div class="lga-hero-jp">${renderJpWithReading(t.jp, t.reading)}</div>
+                    ${isVerb ? `
+                        <div class="lsn-verb-pair" style="justify-content:center;">
+                            <span class="lsn-vp polite">ます: ${escLsn(t.polite)}</span>
+                            <span class="lsn-vp dict">dict: ${escLsn(t.dict)}</span>
+                        </div>` : ''}
+                    <span class="lga-hero-hint">Tap card to hear • Choose the meaning</span>
+                </div>
             </div>
             <div class="lga-opt-grid">
                 ${r.options.map((opt, idx) => `
                     <button type="button" class="lga-opt-btn" id="lga-opt-${idx}" onclick="answerMatchRound(${idx})">
+                        <span class="lga-keycap">${CHOICE_LETTERS[idx] || idx + 1}</span>
                         <strong>${escLsn(opt.en)}</strong>
                         <small>${escLsn(opt.pos)}</small>
                     </button>
@@ -762,20 +932,59 @@ function renderParticleRound(r) {
     const beforeHtml = renderJpWithReading(r.before, r.beforeR);
     const afterHtml = r.after ? renderJpWithReading(r.after, r.afterR) : '';
     const fullReading = `${r.beforeR || r.before}${r.answer}${r.afterR || r.after}`;
+    const isGrammar = r.kind ? r.kind === 'grammar' : (r.options.some(o => String(o).length > 2) || !PARTICLE_COLORS[r.answer]);
+    const hasWideOpt = r.options.some(o => String(o).length > 2);
     return `
-        <div class="lga-card">
-            <div class="lga-type-pill particle">🎯 Particle Catcher</div>
-            <div class="lga-pc-sentence" onclick="speakLsn('${escLsn(fullReading)}')">
-                <span>${beforeHtml}</span>
-                <span class="lga-blank-slot" id="lgaBlank">？</span>
-                <span>${afterHtml}</span>
+        <div class="lga-card arcade">
+            <div class="lga-hero-frame ${isGrammar ? 'theme-grammar' : 'theme-particle'}" onclick="speakLsn('${escLsn(fullReading)}')">
+                <div class="lga-hero-glass">
+                    <div class="lga-hero-meta">
+                        <div class="lga-hero-meta-left">
+                            <span class="lga-hero-badge">${isGrammar ? '⚡ Grammar Fill-in' : '🎯 Particle Catcher'}</span>
+                        </div>
+                        <button type="button" class="lga-hero-speak" onclick="event.stopPropagation();speakLsn('${escLsn(fullReading)}')" aria-label="Play audio">🔊</button>
+                    </div>
+                    <div class="lga-hero-jp sentence-lg">
+                        <span>${beforeHtml}</span>
+                        <span class="lga-blank-slot" id="lgaBlank">？</span>
+                        <span>${afterHtml}</span>
+                    </div>
+                    <div class="lga-hero-en">${escLsn(r.en)}</div>
+                </div>
             </div>
-            <div class="lga-pc-en">${escLsn(r.en)}</div>
-            <div class="lga-orb-row">
+            <div class="lga-orb-row ${hasWideOpt ? 'wide' : ''}">
                 ${r.options.map((p, idx) => {
-                    const c = PARTICLE_COLORS[p] || { bg: '#e2e8f0', text: '#334155', border: '#94a3b8' };
-                    return `<button type="button" class="lga-orb" id="lga-orb-${idx}" style="background:${c.bg};color:${c.text};border-color:${c.border};" onclick="answerParticleRound('${escLsn(p)}', ${idx})">${escLsn(p)}</button>`;
+                    const c = PARTICLE_COLORS[p] || { bg: '#e0f2fe', text: '#0c4a6e', border: '#38bdf8' };
+                    return `<button type="button" class="lga-orb ${hasWideOpt ? 'wide' : ''}" id="lga-orb-${idx}" style="background:${c.bg};color:${c.text};border-color:${c.border};" onclick="answerParticleRound('${escLsn(p)}', ${idx})">${escLsn(p)}</button>`;
                 }).join('')}
+            </div>
+            <div class="lga-feedback" id="lgaFeedback"></div>
+        </div>
+    `;
+}
+
+function renderRenshuuRound(r) {
+    return `
+        <div class="lga-card arcade">
+            <div class="lga-hero-frame theme-renshuu" onclick="speakLsn('${escLsn(r.reading || r.prompt)}')">
+                <div class="lga-hero-glass">
+                    <div class="lga-hero-meta">
+                        <div class="lga-hero-meta-left">
+                            <span class="lga-hero-badge">📝 Renshuu Practice</span>
+                            <span class="lga-hero-subbadge">${escLsn(r.tag || 'れんしゅう')}</span>
+                        </div>
+                        ${r.reading ? `<button type="button" class="lga-hero-speak" onclick="event.stopPropagation();speakLsn('${escLsn(r.reading || r.prompt)}')" aria-label="Play audio">🔊</button>` : ''}
+                    </div>
+                    <div class="lga-hero-jp ren-md">${escLsn(r.prompt)}</div>
+                    ${r.en ? `<div class="lga-hero-en">${escLsn(r.en)}</div>` : ''}
+                </div>
+            </div>
+            <div class="lsn-q-options">
+                ${r.options.map((opt, idx) => `
+                    <button type="button" class="lsn-q-opt lga-ren-opt lga-choice-btn" id="lga-ren-${idx}" onclick="answerRenshuuRound(${idx})">
+                        <span class="lga-keycap">${CHOICE_LETTERS[idx] || idx + 1}</span>
+                        <span class="lga-choice-text">${escLsn(opt)}</span>
+                    </button>`).join('')}
             </div>
             <div class="lga-feedback" id="lgaFeedback"></div>
         </div>
@@ -810,14 +1019,24 @@ function renderSentenceRound(r) {
     }).join('');
 
     return `
-        <div class="lga-card">
-            <div class="lga-type-pill sentence">🧩 Sentence Builder</div>
-            <div class="lga-sb-en">“${escLsn(r.en)}”</div>
+        <div class="lga-card arcade">
+            <div class="lga-hero-frame theme-sentence">
+                <div class="lga-hero-glass">
+                    <div class="lga-hero-meta">
+                        <div class="lga-hero-meta-left">
+                            <span class="lga-hero-badge">🧩 Sentence Builder</span>
+                        </div>
+                        <span class="lga-hero-subbadge">${lessonsState.sbSelected.length}/${r.tokens.length}</span>
+                    </div>
+                    <div class="lga-hero-jp ren-md">“${escLsn(r.en)}”</div>
+                    <span class="lga-hero-hint">Tap colorful tiles in the right order</span>
+                </div>
+            </div>
             <div class="lga-sb-tray">${builtHTML}</div>
             <div class="lga-sb-pool">${poolHTML}</div>
             <div class="lga-sb-actions">
                 <button type="button" class="lsn-sec-btn" onclick="clearSentenceTiles()">Clear</button>
-                <button type="button" class="lsn-primary-btn" ${lessonsState.sbSelected.length === r.tokens.length ? '' : 'disabled'} onclick="checkSentenceRound()">Check Sentence ✓</button>
+                <button type="button" class="lsn-primary-btn" id="lgaSbCheckBtn" ${lessonsState.sbSelected.length === r.tokens.length ? '' : 'disabled'} onclick="checkSentenceRound()">Check Sentence ✓</button>
             </div>
             <div class="lga-feedback" id="lgaFeedback"></div>
         </div>
@@ -826,11 +1045,22 @@ function renderSentenceRound(r) {
 
 function renderListeningRound(r) {
     return `
-        <div class="lga-card">
-            <div class="lga-type-pill listening">🎧 Listening (聴解)</div>
+        <div class="lga-card arcade">
+            <div class="lga-hero-frame theme-listening" onclick="playListeningAudio(false)">
+                <div class="lga-hero-glass">
+                    <div class="lga-hero-meta">
+                        <div class="lga-hero-meta-left">
+                            <span class="lga-hero-badge">🎧 Listening (聴解)</span>
+                        </div>
+                        <button type="button" class="lga-hero-speak" onclick="event.stopPropagation();playListeningAudio(false)" aria-label="Play audio">🔊</button>
+                    </div>
+                    <div class="lga-hero-en" style="font-size:1rem;color:#fff;">${escLsn(r.question || 'What did the speaker say?')}</div>
+                    <span class="lga-hero-hint">Listen carefully and pick the right answer</span>
+                </div>
+            </div>
             <div class="lga-listen-box">
                 <button type="button" class="lga-listen-btn" onclick="playListeningAudio(false)">
-                    <span class="lga-listen-icon">${r.role === 'B' ? '👨' : '👩'} 🔊</span>
+                    <span class="lga-listen-icon">🔊</span>
                     <strong>Play Audio</strong>
                 </button>
                 <button type="button" class="lga-listen-btn slow" onclick="playListeningAudio(true)">
@@ -838,11 +1068,11 @@ function renderListeningRound(r) {
                     <strong>Slow (0.68×)</strong>
                 </button>
             </div>
-            <div class="lga-listen-q">${escLsn(r.question || 'What did the speaker say?')}</div>
             <div class="lsn-q-options">
                 ${r.options.map((opt, idx) => `
-                    <button type="button" class="lsn-q-opt lga-lis-opt" id="lga-lis-${idx}" onclick="answerListeningRound(${idx})">
-                        ${escLsn(opt)}
+                    <button type="button" class="lsn-q-opt lga-lis-opt lga-choice-btn" id="lga-lis-${idx}" onclick="answerListeningRound(${idx})">
+                        <span class="lga-keycap">${CHOICE_LETTERS[idx] || idx + 1}</span>
+                        <span class="lga-choice-text">${escLsn(opt)}</span>
                     </button>`).join('')}
             </div>
             <div class="lga-feedback" id="lgaFeedback"></div>
@@ -851,66 +1081,52 @@ function renderListeningRound(r) {
 }
 
 function renderWritingRound(r) {
-    if (r.mode === 'type') {
-        return `
-            <div class="lga-card">
-                <div class="lga-type-pill writing">⌨️ Writing Check</div>
-                <div class="lga-write-prompt">
-                    <div class="lga-write-en">${escLsn(r.en)}</div>
-                    ${r.hint ? `<div class="lga-write-hint">💡 ${escLsn(r.hint)}</div>` : ''}
-                    <button type="button" class="lga-util-chip" onclick="speakLsn('${escLsn(r.reading || r.jp)}')">🔊 Hear pronunciation</button>
-                </div>
-                <input type="text" id="lgaWriteInput" class="lga-write-input" autocomplete="off" autocapitalize="off" spellcheck="false"
-                       placeholder="Type hiragana or romaji…"
-                       onkeydown="if(event.key==='Enter') checkWritingTypeRound()" />
-                <div class="lga-sb-actions">
-                    <button type="button" class="lsn-sec-btn" onclick="revealWritingTypeHint()">Show Answer</button>
-                    <button type="button" class="lsn-primary-btn" onclick="checkWritingTypeRound()">Check ✓</button>
-                </div>
-                <div class="lga-feedback" id="lgaFeedback"></div>
-            </div>
-        `;
+    // Ensure saved older runs still get 4 shuffled hiragana choices seamlessly!
+    let hiraOpts = r.hiraOptions;
+    let hiraAns = r.hiraCorrect;
+    if (!Array.isArray(hiraOpts) || hiraOpts.length < 2) {
+        const correct = String(r.reading || '').split('/')[0].trim();
+        const curLesson = window.JLPT_LESSONS_DATA && window.JLPT_LESSONS_DATA[lessonsState.lessonId];
+        const pool = Array.from(new Set([
+            ...((curLesson && curLesson.gamePack && curLesson.gamePack.writing) || []).map(w => String(w.reading || '').split('/')[0].trim()),
+            ...((curLesson && curLesson.vocab) || []).map(v => String(v.reading || '').trim())
+        ].filter(x => x && x !== correct)));
+        const fallback = shuffleLsn(pool).slice(0, 3);
+        const rawChoices = (Array.isArray(r.hiraganaOptions) && r.hiraganaOptions.length >= 2)
+            ? r.hiraganaOptions.slice(0, 4)
+            : [correct, ...fallback].filter(Boolean);
+        hiraAns = correct || rawChoices[0];
+        if (!rawChoices.includes(hiraAns) && hiraAns) rawChoices[0] = hiraAns;
+        // Shuffle once and persist on the round object so re-renders never jump
+        hiraOpts = shuffleLsn(Array.from(new Set(rawChoices)));
+        r.hiraOptions = hiraOpts;
+        r.hiraCorrect = hiraAns;
     }
 
-    // Canvas Draw Mode (Kanji / Word stroke practice — N5/N4 kanji only!)
-    const revealed = lessonsState.writeRevealed;
-    const lvlBadge = r.level ? `<span class="lga-kanji-lvl ${escLsn(r.level.toLowerCase())}">${escLsn(r.level.toUpperCase())}</span>` : '';
+    // Pure Hiragana Reading quiz (no forced or advertised canvas drawing!)
     return `
-        <div class="lga-card">
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <div class="lga-type-pill writing">✍️ Kanji Writing</div>
-                ${lvlBadge}
-            </div>
-            <div class="lga-write-prompt">
-                <div class="lga-write-en">${escLsn(r.en)}</div>
-                ${r.hint ? `<div class="lga-write-hint">💡 ${escLsn(r.hint)}</div>` : ''}
-            </div>
-            <div class="lga-write-canvas-wrap">
-                <canvas id="lgaWriteCanvas" class="lga-write-canvas" width="280" height="280"></canvas>
-            </div>
-            <div class="lga-write-tools">
-                <button type="button" class="lga-util-chip ${lessonsState.writeShowGuide ? 'active' : ''}" onclick="toggleWriteGuide()">
-                    ${lessonsState.writeShowGuide ? '👁 Guide ON' : '👁 Guide OFF'}
-                </button>
-                <button type="button" class="lga-util-chip" onclick="undoWriteStroke()">↶ Undo</button>
-                <button type="button" class="lga-util-chip" onclick="clearWriteCanvas()">🗑 Clear</button>
-                <button type="button" class="lga-util-chip" onclick="speakLsn('${escLsn(r.reading || r.jp)}')">🔊</button>
-            </div>
-            ${!revealed ? `
-                <button type="button" class="lsn-primary-btn" onclick="revealWriteCompare()">Done — Reveal &amp; Compare ✓</button>
-            ` : `
-                <div class="lga-write-compare">
-                    <div class="lga-wc-kanji">${escLsn(r.jp)}</div>
-                    <div class="lga-wc-info">
-                        <strong>${escLsn(r.reading)}</strong>
-                        <span>${escLsn(r.en)}</span>
+        <div class="lga-card arcade">
+            <div class="lga-hero-frame theme-writing" onclick="speakLsn('${escLsn(r.reading || r.jp)}')">
+                <div class="lga-hero-glass">
+                    <div class="lga-hero-meta">
+                        <div class="lga-hero-meta-left">
+                            <span class="lga-hero-badge">あ Hiragana Reading</span>
+                            ${r.level ? `<span class="lga-hero-subbadge">${escLsn(r.level.toUpperCase())}</span>` : ''}
+                        </div>
+                        <button type="button" class="lga-hero-speak" onclick="event.stopPropagation();speakLsn('${escLsn(r.reading || r.jp)}')" aria-label="Play audio">🔊</button>
                     </div>
+                    <div class="lga-hero-jp kanji-xl">${escLsn(r.jp)}</div>
+                    <div class="lga-hero-en">${escLsn(r.en)}</div>
+                    <span class="lga-hero-hint">🔊 Tap to hear • Choose the correct hiragana reading</span>
                 </div>
-                <div class="lga-sb-actions">
-                    <button type="button" class="lsn-sec-btn" onclick="gradeWriteDraw(false)">Still Learning</button>
-                    <button type="button" class="lsn-primary-btn" onclick="gradeWriteDraw(true)">Got It! ✓</button>
-                </div>
-            `}
+            </div>
+            <div class="lga-hira-grid">
+                ${hiraOpts.map((opt, idx) => `
+                    <button type="button" class="lga-hira-btn" id="lga-hira-${idx}" onclick="answerHiraganaChoice(${idx})">
+                        <span class="lga-keycap">${CHOICE_LETTERS[idx] || idx + 1}</span>
+                        <span>${escLsn(opt)}</span>
+                    </button>`).join('')}
+            </div>
             <div class="lga-feedback" id="lgaFeedback"></div>
         </div>
     `;
@@ -918,23 +1134,28 @@ function renderWritingRound(r) {
 
 function renderRoleplayRound(r) {
     return `
-        <div class="lga-card">
-            <div class="lga-type-pill roleplay">💬 Roleplay Reply (👩 → 👨)</div>
-            <div class="lga-rp-bubble" onclick="speakLsn('${escLsn(r.reading || r.speaker)}', { role: 'A' })">
-                <span class="lga-rp-avatar">👩</span>
-                <div class="lga-rp-body">
-                    <div class="lga-rp-jp">${renderJpWithReading(r.speaker, r.reading, true)}</div>
-                    <div class="lga-rp-en">${escLsn(r.en)}</div>
+        <div class="lga-card arcade">
+            <div class="lga-hero-frame theme-roleplay" onclick="speakLsn('${escLsn(r.reading || r.speaker)}', { role: 'A' })">
+                <div class="lga-hero-glass">
+                    <div class="lga-hero-meta">
+                        <div class="lga-hero-meta-left">
+                            <span class="lga-hero-badge">💬 Roleplay Reply</span>
+                            <span class="lga-hero-subbadge">👩 → 👨</span>
+                        </div>
+                        <button type="button" class="lga-hero-speak" onclick="event.stopPropagation();speakLsn('${escLsn(r.reading || r.speaker)}', { role: 'A' })" aria-label="Play audio">🔊</button>
+                    </div>
+                    <div class="lga-hero-jp sentence-lg">${renderJpWithReading(r.speaker, r.reading, true)}</div>
+                    <div class="lga-hero-en">“${escLsn(r.en)}”</div>
                 </div>
-                <span class="lga-tap-audio">🔊</span>
             </div>
             <div class="lga-rp-label">👨 Choose your best reply:</div>
             <div class="lsn-q-options">
                 ${r.options.map((opt, idx) => {
                     const read = (r.optReadings && r.optReadings[idx]) || '';
                     return `
-                        <button type="button" class="lsn-q-opt" id="lga-rp-${idx}" onclick="answerRoleplayRound(${idx})">
-                            ${renderJpWithReading(opt, read, true)}
+                        <button type="button" class="lsn-q-opt lga-choice-btn" id="lga-rp-${idx}" onclick="answerRoleplayRound(${idx})">
+                            <span class="lga-keycap">${CHOICE_LETTERS[idx] || idx + 1}</span>
+                            <span class="lga-choice-text">${renderJpWithReading(opt, read, true)}</span>
                         </button>`;
                 }).join('')}
             </div>
@@ -943,18 +1164,161 @@ function renderRoleplayRound(r) {
     `;
 }
 
-function finishRound(ok, msg) {
+/* ============================================================================
+ * ARCADE FX: FLYING COINS, SPARKLE BURSTS, FLOATING +PTS & HANABI/SAKURA COMBOS
+ * ============================================================================ */
+function showFloatingPoints(x, y, text) {
+    if (typeof document === 'undefined' || !document.body) return;
+    const el = document.createElement('div');
+    el.className = 'lga-float-pts';
+    el.textContent = text;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 900);
+}
+
+function spawnSparkleBurst(cx, cy) {
+    if (typeof document === 'undefined' || !document.body) return;
+    const glyphs = ['✨', '🌸', '⭐', '💫'];
+    for (let i = 0; i < 7; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'lga-sparkle-dot';
+        dot.textContent = glyphs[i % glyphs.length];
+        dot.style.left = `${cx}px`;
+        dot.style.top = `${cy}px`;
+        document.body.appendChild(dot);
+        const ang = (Math.PI * 2 * i) / 7 + (Math.random() * 0.35 - 0.17);
+        const dist = 34 + Math.random() * 34;
+        const dx = Math.cos(ang) * dist;
+        const dy = Math.sin(ang) * dist - 10;
+        if (dot.animate) {
+            dot.animate([
+                { transform: 'translate(-50%,-50%) scale(0.5)', opacity: 1 },
+                { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.15)`, opacity: 0.9, offset: 0.55 },
+                { transform: `translate(calc(-50% + ${dx * 1.25}px), calc(-50% + ${dy + 16}px)) scale(0.4)`, opacity: 0 }
+            ], { duration: 640, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+        }
+        setTimeout(() => dot.remove(), 680);
+    }
+}
+
+function launchCoinFlight(sourceEl, pts, streak) {
+    if (typeof document === 'undefined' || !document.body) return;
+    const target = document.getElementById('lgaScorePill');
+    const scoreVal = document.getElementById('lgaScoreVal');
+    const streakPill = document.getElementById('lgaStreakPill');
+
+    if (streakPill) {
+        streakPill.textContent = `🔥 ${streak}`;
+        streakPill.classList.toggle('hot', streak >= 3);
+    }
+    if (!target) {
+        if (scoreVal) scoreVal.textContent = String(lessonsState.score);
+        return;
+    }
+
+    const tRect = target.getBoundingClientRect();
+    const sRect = sourceEl && sourceEl.getBoundingClientRect
+        ? sourceEl.getBoundingClientRect()
+        : { left: window.innerWidth / 2, top: window.innerHeight * 0.58, width: 0, height: 0 };
+
+    const sx = sRect.left + sRect.width / 2;
+    const sy = sRect.top + sRect.height / 2;
+    const tx = tRect.left + tRect.width / 2;
+    const ty = tRect.top + tRect.height / 2;
+
+    showFloatingPoints(sx, sy - 8, streak >= 3 ? `+${pts} 🔥` : `+${pts}`);
+    spawnSparkleBurst(sx, sy);
+
+    const coinCount = streak >= 5 ? 5 : streak >= 3 ? 4 : 3;
+    for (let i = 0; i < coinCount; i++) {
+        const coin = document.createElement('span');
+        coin.className = 'lga-fly-coin';
+        coin.textContent = '🪙';
+        coin.style.left = `${sx}px`;
+        coin.style.top = `${sy}px`;
+        document.body.appendChild(coin);
+
+        const midX = (sx + tx) / 2 + (i - (coinCount - 1) / 2) * 38;
+        const midY = Math.min(sy, ty) - 48 - Math.random() * 28;
+        const delay = i * 55;
+        const dur = 540 + i * 35;
+
+        if (coin.animate) {
+            coin.animate([
+                { transform: 'translate(-50%,-50%) scale(0.75) rotate(0deg)', opacity: 1 },
+                { transform: `translate(calc(-50% + ${midX - sx}px), calc(-50% + ${midY - sy}px)) scale(1.22) rotate(180deg)`, opacity: 1, offset: 0.48 },
+                { transform: `translate(calc(-50% + ${tx - sx}px), calc(-50% + ${ty - sy}px)) scale(0.65) rotate(360deg)`, opacity: 0.2 }
+            ], { duration: dur, delay, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' });
+        }
+        setTimeout(() => {
+            coin.remove();
+            if (i === 0) {
+                if (scoreVal) scoreVal.textContent = String(lessonsState.score);
+                target.classList.remove('bump');
+                void target.offsetWidth;
+                target.classList.add('bump');
+                soundLsn('coin');
+            }
+        }, delay + dur - 60);
+    }
+}
+
+function showComboBanner(text, theme) {
+    if (typeof document === 'undefined' || !document.body) return;
+    document.querySelectorAll('.lga-combo-banner').forEach(el => el.remove());
+    const b = document.createElement('div');
+    b.className = `lga-combo-banner ${theme || 'sakura'}`;
+    b.textContent = text;
+    document.body.appendChild(b);
+    setTimeout(() => b.remove(), 1950);
+}
+
+function triggerStreakCelebration(streak) {
+    if (streak === 3) {
+        showComboBanner('🌸 3 in a row! +10 Bonus!', 'sakura');
+        soundLsn('combo', streak);
+        if (typeof createConfetti === 'function') createConfetti('sakura');
+    } else if (streak === 5) {
+        showComboBanner('🎆 5 STREAK! Amazing!', 'hanabi');
+        soundLsn('combo', streak);
+        if (typeof createConfetti === 'function') createConfetti('hanabi');
+    } else if (streak === 8) {
+        showComboBanner('🏮 8 COMBO! Sugoi!!', 'festival');
+        soundLsn('combo', streak);
+        if (typeof createConfetti === 'function') createConfetti('festival');
+    } else if (streak >= 10 && streak % 5 === 0) {
+        const themes = ['hanabi', 'sakura', 'festival'];
+        const th = themes[(streak / 5) % themes.length];
+        showComboBanner(`🎆 ${streak} STREAK! Master!`, th);
+        soundLsn('combo', streak);
+        if (typeof createConfetti === 'function') createConfetti(th);
+    }
+}
+
+function finishRound(ok, msg, sourceEl) {
     lessonsState.locked = true;
+    let earned = 0;
     if (ok) {
         lessonsState.correctCount++;
         lessonsState.streak++;
         lessonsState.bestStreak = Math.max(lessonsState.bestStreak, lessonsState.streak);
         const bonus = lessonsState.streak >= 3 ? 10 : 0;
-        lessonsState.score += 20 + bonus;
-        soundLsn('correct');
+        earned = 20 + bonus;
+        lessonsState.score += earned;
+        const isComboMilestone = lessonsState.streak === 3 || lessonsState.streak === 5 || lessonsState.streak === 8 || (lessonsState.streak >= 10 && lessonsState.streak % 5 === 0);
+        if (!isComboMilestone) soundLsn('correct', lessonsState.streak);
+        launchCoinFlight(sourceEl, earned, lessonsState.streak);
+        triggerStreakCelebration(lessonsState.streak);
     } else {
         lessonsState.streak = 0;
         soundLsn('wrong');
+        const streakPill = document.getElementById('lgaStreakPill');
+        if (streakPill) {
+            streakPill.textContent = '🔥 0';
+            streakPill.classList.remove('hot');
+        }
     }
     // Save immediately after every single answer so progress is NEVER lost!
     const nextIdx = lessonsState.roundIdx + 1;
@@ -985,10 +1349,12 @@ function finishRound(ok, msg) {
     }
     saveLessonsProgress();
 
+    const fbHtml = `${msg}<div style="margin-top:10px;"><button type="button" class="lsn-primary-btn" onclick="advanceQuestRound()">${nextIdx >= lessonsState.rounds.length ? 'Finish Lesson →' : 'Next Round →'}</button></div>`;
+    lessonsState.lastFeedback = { ok, html: fbHtml };
     const fb = document.getElementById('lgaFeedback');
     if (fb) {
         fb.className = `lga-feedback show ${ok ? 'ok' : 'bad'}`;
-        fb.innerHTML = `${msg}<div style="margin-top:10px;"><button type="button" class="lsn-primary-btn" onclick="advanceQuestRound()">${nextIdx >= lessonsState.rounds.length ? 'Finish Lesson →' : 'Next Round →'}</button></div>`;
+        fb.innerHTML = fbHtml;
     }
 }
 
@@ -1001,10 +1367,45 @@ function answerMatchRound(idx) {
     const rightIdx = r.options.findIndex(o => o.jp === r.target.jp);
     document.getElementById(`lga-opt-${rightIdx}`)?.classList.add('correct');
     if (!ok) document.getElementById(`lga-opt-${idx}`)?.classList.add('wrong');
-    speakLsn(r.target.reading || r.target.jp);
     finishRound(ok, ok
         ? `✓ <strong>${escLsn(r.target.jp)}</strong> = ${escLsn(r.target.en)}`
-        : `✗ <strong>${escLsn(r.target.jp)}</strong> means <strong>${escLsn(r.target.en)}</strong>`);
+        : `✗ <strong>${escLsn(r.target.jp)}</strong> means <strong>${escLsn(r.target.en)}</strong>`,
+        document.getElementById(`lga-opt-${idx}`));
+}
+
+function answerRenshuuRound(idx) {
+    if (lessonsState.locked) return;
+    const r = lessonsState.rounds[lessonsState.roundIdx];
+    const ok = idx === r.answer;
+    document.querySelectorAll('.lga-ren-opt').forEach(b => { b.disabled = true; });
+    document.getElementById(`lga-ren-${r.answer}`)?.classList.add('correct');
+    if (!ok) document.getElementById(`lga-ren-${idx}`)?.classList.add('wrong');
+    const ansText = r.options[r.answer] || '';
+    speakLsn(ansText.replace(/\s*\(.*?\)/g, ''), { role: 'B' });
+    finishRound(ok, `${ok ? '✓ Correct!' : '✗ Best answer:'} <strong>${escLsn(ansText)}</strong>${r.explain ? `<div class="lga-fb-note">💡 ${escLsn(r.explain)}</div>` : ''}${r.en ? `<div class="lga-fb-en">${escLsn(r.en)}</div>` : ''}`,
+        document.getElementById(`lga-ren-${idx}`));
+}
+
+function setWriteRoundMode(mode) {
+    if (lessonsState.locked) return;
+    lessonsState.writeMode = mode;
+    lessonsState.writeRevealed = false;
+    renderLessonsView();
+}
+
+function answerHiraganaChoice(idx) {
+    if (lessonsState.locked) return;
+    const r = lessonsState.rounds[lessonsState.roundIdx];
+    const chosen = (r.hiraOptions || [])[idx];
+    const correct = r.hiraCorrect || String(r.reading || '').split('/')[0].trim();
+    const ok = chosen === correct;
+    document.querySelectorAll('.lga-hira-btn').forEach(b => { b.disabled = true; });
+    const rightIdx = (r.hiraOptions || []).indexOf(correct);
+    document.getElementById(`lga-hira-${rightIdx}`)?.classList.add('correct');
+    if (!ok) document.getElementById(`lga-hira-${idx}`)?.classList.add('wrong');
+    speakLsn(correct);
+    finishRound(ok, `${ok ? '✓ Nice reading!' : '✗ Reading:'} <strong>${escLsn(r.jp)}</strong> → <strong>${escLsn(correct)}</strong><div class="lga-fb-en">${escLsn(r.en)}</div>`,
+        document.getElementById(`lga-hira-${idx}`));
 }
 
 function answerParticleRound(chosen, idx) {
@@ -1021,7 +1422,8 @@ function answerParticleRound(chosen, idx) {
     document.getElementById(`lga-orb-${rightIdx}`)?.classList.add('correct');
     if (!ok) document.getElementById(`lga-orb-${idx}`)?.classList.add('wrong');
     speakLsn(`${r.beforeR || r.before}${r.answer}${r.afterR || r.after}`, { role: 'A' });
-    finishRound(ok, `${ok ? '✓' : '✗'} <strong>${escLsn(r.answer)}</strong> — ${escLsn(r.explain)}${r.en ? `<div class="lga-fb-en">“${escLsn(r.en)}”</div>` : ''}`);
+    finishRound(ok, `${ok ? '✓' : '✗'} <strong>${escLsn(r.answer)}</strong> — ${escLsn(r.explain)}${r.en ? `<div class="lga-fb-en">“${escLsn(r.en)}”</div>` : ''}`,
+        document.getElementById(`lga-orb-${idx}`));
 }
 
 function pickSentenceTile(id) {
@@ -1053,7 +1455,8 @@ function checkSentenceRound() {
     const ok = built === target;
     speakLsn(r.fullR || r.full, { role: 'B' });
     const replayBtn = `<button type="button" class="lga-util-chip" style="margin-top:6px;" onclick="speakLsn('${escLsn(r.fullR || r.full)}', { role: 'B' })">🔊 Replay</button>`;
-    finishRound(ok, `${ok ? '✓ Perfect!' : '✗ Correct order:'} <strong>${renderJpWithReading(r.full, r.fullR)}</strong><div class="lga-fb-en">“${escLsn(r.en)}”</div>${replayBtn}`);
+    finishRound(ok, `${ok ? '✓ Perfect!' : '✗ Correct order:'} <strong>${renderJpWithReading(r.full, r.fullR)}</strong><div class="lga-fb-en">“${escLsn(r.en)}”</div>${replayBtn}`,
+        document.getElementById('lgaSbCheckBtn'));
 }
 
 /* ============================================================================
@@ -1077,7 +1480,8 @@ function answerListeningRound(idx) {
     if (!ok) document.getElementById(`lga-lis-${idx}`)?.classList.add('wrong');
     const rightOptEn = r.options[r.answer] || '';
     const replay = `<button type="button" class="lga-util-chip" style="margin-top:6px;" onclick="playListeningAudio(false)">🔊 Replay</button>`;
-    finishRound(ok, `${ok ? '✓ Good ear!' : '✗ Listen again:'} <strong>${renderJpWithReading(r.jp, r.reading)}</strong><div class="lga-fb-en"><strong>Meaning:</strong> “${escLsn(r.en || rightOptEn)}”</div>${rightOptEn && r.en && rightOptEn !== r.en ? `<div class="lga-fb-en"><strong>Answer:</strong> ${escLsn(rightOptEn)}</div>` : ''}${r.explain ? `<div class="lga-fb-note">💡 ${escLsn(r.explain)}</div>` : ''}${replay}`);
+    finishRound(ok, `${ok ? '✓ Good ear!' : '✗ Listen again:'} <strong>${renderJpWithReading(r.jp, r.reading)}</strong><div class="lga-fb-en"><strong>Meaning:</strong> “${escLsn(r.en || rightOptEn)}”</div>${rightOptEn && r.en && rightOptEn !== r.en ? `<div class="lga-fb-en"><strong>Answer:</strong> ${escLsn(rightOptEn)}</div>` : ''}${r.explain ? `<div class="lga-fb-note">💡 ${escLsn(r.explain)}</div>` : ''}${replay}`,
+        document.getElementById(`lga-lis-${idx}`));
 }
 
 /* ============================================================================
@@ -1103,7 +1507,8 @@ function checkWritingTypeRound() {
     const ok = accepted.includes(norm);
     if (inp) inp.disabled = true;
     speakLsn(r.reading || r.jp);
-    finishRound(ok, `${ok ? '✓ Great writing!' : '✗ Answer:'} <strong>${renderJpWithReading(r.jp, r.reading)}</strong> <span class="lga-fb-read">(${escLsn(r.reading)})</span><div class="lga-fb-en">${escLsn(r.en)}</div>`);
+    finishRound(ok, `${ok ? '✓ Great writing!' : '✗ Answer:'} <strong>${renderJpWithReading(r.jp, r.reading)}</strong> <span class="lga-fb-read">(${escLsn(r.reading)})</span><div class="lga-fb-en">${escLsn(r.en)}</div>`,
+        inp);
 }
 
 function revealWritingTypeHint() {
@@ -1259,7 +1664,8 @@ function answerRoleplayRound(idx) {
     const ansRead = (r.optReadings && r.optReadings[r.answer]) || ansText;
     const ansEn = (r.optEn && r.optEn[r.answer]) || '';
     speakLsn(ansRead, { role: 'B' });
-    finishRound(ok, `${ok ? '✓ Natural reply!' : '✗ Best reply:'} <strong>${renderJpWithReading(ansText, ansRead)}</strong>${ansEn ? `<div class="lga-fb-en"><strong>Meaning:</strong> “${escLsn(ansEn)}”</div>` : ''}${r.en ? `<div class="lga-fb-note">👩 “${escLsn(r.en)}”</div>` : ''}`);
+    finishRound(ok, `${ok ? '✓ Natural reply!' : '✗ Best reply:'} <strong>${renderJpWithReading(ansText, ansRead)}</strong>${ansEn ? `<div class="lga-fb-en"><strong>Meaning:</strong> “${escLsn(ansEn)}”</div>` : ''}${r.en ? `<div class="lga-fb-note">👩 “${escLsn(r.en)}”</div>` : ''}`,
+        document.getElementById(`lga-rp-${idx}`));
 }
 
 function advanceQuestRound() {

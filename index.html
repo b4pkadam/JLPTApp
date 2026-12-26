@@ -1606,10 +1606,55 @@
         }
         .lga-type-pill.match { background: #fef3c7; color: #b45309; }
         .lga-type-pill.particle { background: #dbeafe; color: #1d4ed8; }
+        .lga-type-pill.grammar { background: #fef9c3; color: #a16207; }
+        .lga-type-pill.renshuu { background: #ccfbf1; color: #0f766e; }
         .lga-type-pill.sentence { background: #dcfce7; color: #15803d; }
         .lga-type-pill.roleplay { background: #f3e8ff; color: #7e22ce; }
         .lga-type-pill.listening { background: #e0f2fe; color: #0369a1; }
         .lga-type-pill.writing { background: #ffe4e6; color: #be123c; }
+        .lga-renshuu-tag {
+            font-size: 0.68rem;
+            font-weight: 800;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: rgba(13,148,136,0.12);
+            color: #0f766e;
+        }
+        .lga-renshuu-prompt {
+            background: linear-gradient(135deg, rgba(13,148,136,0.11), rgba(14,165,233,0.08));
+            border: 2px solid rgba(13,148,136,0.28);
+            border-radius: 16px;
+            padding: 16px 12px;
+            text-align: center;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .lga-renshuu-jp { font-size: 1.18rem; font-weight: 900; color: var(--text-primary); line-height: 1.55; }
+        .lga-renshuu-en { font-size: 0.84rem; font-weight: 600; color: var(--text-secondary); }
+        .lga-hira-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .lga-hira-btn {
+            border: 2.5px solid rgba(225,29,72,0.28);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border-radius: 14px;
+            padding: 15px 10px;
+            font-size: 1.18rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 3px 0 rgba(225,29,72,0.12);
+            transition: transform 0.12s ease;
+        }
+        .lga-hira-btn:active { transform: translateY(2px); }
+        .lga-hira-btn.correct { border-color: #16a34a; background: rgba(22,163,74,0.16); color: #166534; }
+        .lga-hira-btn.wrong { border-color: #dc2626; background: rgba(220,38,38,0.14); opacity: 0.72; }
+        [data-theme="dark"] .lga-renshuu-tag { color: #5eead4; background: rgba(20,184,166,0.2); }
+        [data-theme="dark"] .lga-hira-btn.correct { color: #86efac; }
         .lga-kanji-lvl {
             font-size: 0.66rem;
             font-weight: 900;
@@ -1681,6 +1726,9 @@
             grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 10px;
         }
+        .lga-orb-row.wide {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
         .lga-orb {
             aspect-ratio: 1 / 1;
             border-radius: 50%;
@@ -1690,6 +1738,12 @@
             cursor: pointer;
             box-shadow: 0 4px 10px rgba(0,0,0,0.08);
             transition: transform 0.14s ease;
+        }
+        .lga-orb.wide {
+            aspect-ratio: auto;
+            border-radius: 14px;
+            padding: 13px 10px;
+            font-size: 1.02rem;
         }
         .lga-orb:active { transform: scale(0.92); }
         .lga-orb.correct { box-shadow: 0 0 0 4px #16a34a; }
@@ -1864,6 +1918,386 @@
         .lsn-renshuu-sec { font-size: 0.82rem; font-weight: 900; color: var(--primary); }
         .lsn-b-idx { color: var(--primary); font-weight: 900; margin-right: 2px; }
         .lga-tile.used { opacity: 0.25; box-shadow: none !important; cursor: default; background: var(--bg-secondary) !important; border-color: rgba(128,128,128,0.25) !important; color: var(--text-secondary) !important; }
+
+        /* ===== ACTION-MATCHER-STYLE LESSON ARCADE UPGRADE ===== */
+        @keyframes lgaCardIn {
+            0% { opacity: 0; transform: translateY(14px) scale(0.97); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes lgaShake {
+            0%, 100% { transform: translateX(0); }
+            22% { transform: translateX(-6px); }
+            48% { transform: translateX(6px); }
+            72% { transform: translateX(-4px); }
+        }
+        @keyframes lgaCorrectPop {
+            0% { transform: scale(1); }
+            45% { transform: scale(1.045); }
+            100% { transform: scale(1); }
+        }
+        @keyframes lgaScoreBump {
+            0% { transform: scale(1); }
+            35% { transform: scale(1.24); box-shadow: 0 0 0 6px rgba(250,204,21,0.45); }
+            100% { transform: scale(1); box-shadow: 0 3px 0 rgba(180,83,9,0.55); }
+        }
+        @keyframes lgaFlamePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        @keyframes lgaBarShine {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 200% 50%; }
+        }
+        @keyframes lgaComboBanner {
+            0% { opacity: 0; transform: translate(-50%, -18px) scale(0.6); }
+            16% { opacity: 1; transform: translate(-50%, 0) scale(1.08); }
+            28% { transform: translate(-50%, 0) scale(1); }
+            78% { opacity: 1; transform: translate(-50%, -4px) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -26px) scale(0.9); }
+        }
+        @keyframes lgaFloatPts {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(0.8); }
+            25% { opacity: 1; transform: translate(-50%, -18px) scale(1.18); }
+            100% { opacity: 0; transform: translate(-50%, -56px) scale(0.95); }
+        }
+        @keyframes lgaSlideUp {
+            0% { opacity: 0; transform: translateY(10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        .lga-hud-bar {
+            background: var(--bg-card);
+            border: 1.5px solid rgba(128,128,128,0.18);
+            border-radius: 16px;
+            padding: 8px 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+        .lga-hud-step {
+            background: rgba(108,92,231,0.12);
+            color: var(--primary);
+            padding: 4px 9px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 900;
+            white-space: nowrap;
+        }
+        .lga-hud-track {
+            height: 11px;
+            background: rgba(148,163,184,0.24);
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.12);
+        }
+        .lga-hud-track > div {
+            background: linear-gradient(90deg, #38bdf8, #4ade80, #facc15, #38bdf8);
+            background-size: 200% 100%;
+            animation: lgaBarShine 3.2s linear infinite;
+            border-radius: 999px;
+            box-shadow: 0 0 8px rgba(74,222,128,0.5);
+        }
+        .lga-hud-badges {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .lga-streak-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+            padding: 4px 9px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 900;
+            background: rgba(249,115,22,0.14);
+            color: #ea580c;
+            border: 1.5px solid rgba(249,115,22,0.34);
+            white-space: nowrap;
+        }
+        .lga-streak-pill.hot {
+            background: linear-gradient(135deg, #f97316, #ef4444);
+            color: #fff;
+            border-color: #fdba74;
+            box-shadow: 0 2px 10px rgba(249,115,22,0.45);
+            animation: lgaFlamePulse 0.9s ease-in-out infinite;
+        }
+        .lga-score-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 900;
+            background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+            color: #78350f;
+            border: 1.5px solid #fcd34d;
+            box-shadow: 0 3px 0 rgba(180,83,9,0.55);
+            white-space: nowrap;
+        }
+        .lga-score-pill.bump { animation: lgaScoreBump 0.48s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+        .lga-card.arcade {
+            animation: lgaCardIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+            border: 2px solid rgba(108,92,231,0.2);
+            border-radius: 22px;
+            padding: 13px;
+            gap: 13px;
+            box-shadow: 0 10px 28px rgba(15,23,42,0.12);
+        }
+        .lga-hero-frame {
+            border-radius: 18px;
+            padding: 4px;
+            box-shadow: 0 10px 24px rgba(15,23,42,0.2);
+            cursor: pointer;
+            transition: transform 0.14s ease;
+        }
+        .lga-hero-frame:active { transform: scale(0.985); }
+        .lga-hero-frame.theme-match { background: linear-gradient(135deg, #f59e0b 0%, #ec4899 52%, #8b5cf6 100%); }
+        .lga-hero-frame.theme-particle { background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 55%, #06b6d4 100%); }
+        .lga-hero-frame.theme-grammar { background: linear-gradient(135deg, #facc15 0%, #f97316 52%, #e11d48 100%); }
+        .lga-hero-frame.theme-renshuu { background: linear-gradient(135deg, #14b8a6 0%, #10b981 52%, #0284c7 100%); }
+        .lga-hero-frame.theme-listening { background: linear-gradient(135deg, #2563eb 0%, #7c3aed 52%, #06b6d4 100%); }
+        .lga-hero-frame.theme-sentence { background: linear-gradient(135deg, #16a34a 0%, #84cc16 52%, #0d9488 100%); }
+        .lga-hero-frame.theme-roleplay { background: linear-gradient(135deg, #7c3aed 0%, #d946ef 52%, #fb7185 100%); }
+        .lga-hero-frame.theme-writing { background: linear-gradient(135deg, #e11d48 0%, #f43f5e 52%, #f59e0b 100%); }
+
+        .lga-hero-glass {
+            border-radius: 15px;
+            padding: 13px 14px 15px;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            text-align: center;
+        }
+        .lga-hero-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .lga-hero-meta-left {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .lga-hero-badge {
+            font-size: 0.7rem;
+            font-weight: 900;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.18);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.22);
+            letter-spacing: 0.01em;
+        }
+        .lga-hero-subbadge {
+            font-size: 0.66rem;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(250,204,21,0.22);
+            color: #fde68a;
+            border: 1px solid rgba(253,224,71,0.34);
+        }
+        .lga-hero-speak {
+            border: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            color: #fff;
+            font-size: 1rem;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: transform 0.12s ease, background 0.12s ease;
+        }
+        .lga-hero-speak:active { transform: scale(0.9); background: rgba(255,255,255,0.34); }
+        .lga-hero-jp {
+            font-size: 1.95rem;
+            font-weight: 900;
+            color: #fff;
+            line-height: 1.55;
+        }
+        .lga-hero-jp.sentence-lg { font-size: 1.38rem; line-height: 1.85; }
+        .lga-hero-jp.kanji-xl { font-size: 2.9rem; line-height: 1.2; }
+        .lga-hero-jp.ren-md { font-size: 1.22rem; line-height: 1.65; }
+        .lga-hero-jp ruby rt {
+            font-size: 0.62rem;
+            font-weight: 800;
+            color: #fde68a;
+        }
+        .lga-hero-en {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: rgba(255,255,255,0.9);
+            line-height: 1.35;
+        }
+        .lga-hero-hint {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #7dd3fc;
+        }
+        .lga-hero-glass .lga-blank-slot {
+            border-color: #fde047;
+            background: rgba(250,204,21,0.22);
+            color: #fef08a;
+            min-width: 52px;
+        }
+        .lga-hero-glass .lga-blank-slot.ok { border-color: #4ade80; background: #16a34a; color: #fff; }
+        .lga-hero-glass .lga-blank-slot.bad { border-color: #f87171; background: #dc2626; color: #fff; }
+        .lga-hero-glass .lsn-vp.polite { background: rgba(56,189,248,0.22); color: #bae6fd; border-color: rgba(125,211,252,0.4); }
+        .lga-hero-glass .lsn-vp.dict { background: rgba(250,204,21,0.18); color: #fef08a; border-color: rgba(253,224,71,0.36); }
+        .lga-hero-toggle {
+            border: 1px solid rgba(255,255,255,0.28);
+            background: rgba(255,255,255,0.14);
+            color: #fff;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 0.68rem;
+            font-weight: 800;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .lga-hero-toggle:active { transform: scale(0.94); }
+
+        /* Upgraded 3D Option Cards & Keycap Badges */
+        .lga-opt-btn, .lga-hira-btn {
+            position: relative;
+            border-width: 2.5px;
+            box-shadow: 0 4px 0 rgba(100,116,139,0.22);
+            transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+        }
+        .lga-opt-btn:hover:not(:disabled), .lga-hira-btn:hover:not(:disabled), .lsn-q-opt:hover:not(:disabled) {
+            border-color: var(--primary);
+        }
+        .lga-opt-btn:active:not(:disabled), .lga-hira-btn:active:not(:disabled), .lsn-q-opt:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(100,116,139,0.2);
+        }
+        .lga-opt-btn.correct, .lga-hira-btn.correct, .lsn-q-opt.correct {
+            animation: lgaCorrectPop 0.34s ease;
+            border-color: #16a34a !important;
+            background: linear-gradient(180deg, rgba(74,222,128,0.28) 0%, rgba(22,163,74,0.18) 100%) !important;
+            box-shadow: 0 4px 0 rgba(21,128,61,0.45) !important;
+        }
+        .lga-opt-btn.wrong, .lga-hira-btn.wrong, .lsn-q-opt.wrong, .lga-orb.wrong {
+            animation: lgaShake 0.32s ease;
+            border-color: #dc2626 !important;
+            background: rgba(239,68,68,0.14) !important;
+            opacity: 0.72;
+        }
+        .lga-choice-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-align: left;
+            border-width: 2.5px;
+            border-radius: 14px;
+            padding: 12px 12px;
+            box-shadow: 0 4px 0 rgba(100,116,139,0.18);
+            transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease;
+        }
+        .lga-keycap {
+            width: 26px;
+            height: 26px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.74rem;
+            font-weight: 900;
+            flex-shrink: 0;
+            background: rgba(108,92,231,0.14);
+            color: var(--primary);
+        }
+        .lga-choice-btn.correct .lga-keycap { background: #16a34a; color: #fff; }
+        .lga-choice-btn.wrong .lga-keycap { background: #dc2626; color: #fff; }
+        .lga-opt-btn .lga-keycap, .lga-hira-btn .lga-keycap {
+            position: absolute;
+            top: 7px;
+            left: 7px;
+            width: 21px;
+            height: 21px;
+            font-size: 0.65rem;
+            border-radius: 7px;
+        }
+        .lga-opt-btn.correct .lga-keycap, .lga-hira-btn.correct .lga-keycap { background: #16a34a; color: #fff; }
+        .lga-opt-btn.wrong .lga-keycap, .lga-hira-btn.wrong .lga-keycap { background: #dc2626; color: #fff; }
+        .lga-opt-btn strong { padding-top: 6px; }
+        .lga-hira-btn { display: flex; align-items: center; justify-content: center; padding-top: 18px; padding-bottom: 14px; }
+        .lga-choice-text { flex: 1; min-width: 0; }
+        .lga-orb {
+            box-shadow: 0 5px 0 rgba(15,23,42,0.16);
+        }
+        .lga-orb:active:not(:disabled) { transform: translateY(3px) scale(0.96); box-shadow: 0 2px 0 rgba(15,23,42,0.15); }
+        .lga-orb.correct { animation: lgaCorrectPop 0.34s ease; box-shadow: 0 0 0 4px #16a34a, 0 5px 0 rgba(21,128,61,0.45); }
+
+        .lga-feedback.show {
+            animation: lgaSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+            border: 2px solid transparent;
+            border-radius: 16px;
+            padding: 13px;
+        }
+        .lga-feedback.ok { border-color: rgba(22,163,74,0.35); background: rgba(22,163,74,0.14); }
+        .lga-feedback.bad { border-color: rgba(220,38,38,0.32); background: rgba(220,38,38,0.12); }
+
+        /* Flying Coin, Floating Points & Combo Banner Layer */
+        .lga-fly-coin {
+            position: fixed;
+            z-index: 2600;
+            pointer-events: none;
+            font-size: 1.35rem;
+            line-height: 1;
+            filter: drop-shadow(0 3px 6px rgba(245,158,11,0.65));
+            will-change: transform, opacity;
+        }
+        .lga-float-pts {
+            position: fixed;
+            z-index: 2610;
+            pointer-events: none;
+            font-size: 1.15rem;
+            font-weight: 900;
+            color: #d97706;
+            text-shadow: 0 2px 0 #fff, 0 4px 10px rgba(245,158,11,0.5);
+            animation: lgaFloatPts 0.85s ease-out forwards;
+        }
+        [data-theme="dark"] .lga-float-pts { color: #fde047; text-shadow: 0 2px 8px rgba(0,0,0,0.6); }
+        .lga-combo-banner {
+            position: fixed;
+            top: 84px;
+            left: 50%;
+            z-index: 2650;
+            pointer-events: none;
+            padding: 10px 22px;
+            border-radius: 999px;
+            font-size: 1.05rem;
+            font-weight: 900;
+            color: #fff;
+            white-space: nowrap;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+            animation: lgaComboBanner 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .lga-combo-banner.sakura { background: linear-gradient(135deg, #ec4899, #fb7185, #f59e0b); border: 2px solid #fbcfe8; }
+        .lga-combo-banner.hanabi { background: linear-gradient(135deg, #4f46e5, #7c3aed, #ec4899); border: 2px solid #fde047; }
+        .lga-combo-banner.festival { background: linear-gradient(135deg, #dc2626, #f97316, #eab308); border: 2px solid #fef08a; }
+        .lga-sparkle-dot {
+            position: fixed;
+            z-index: 2590;
+            pointer-events: none;
+            font-size: 1rem;
+            line-height: 1;
+            will-change: transform, opacity;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .lga-card.arcade, .lga-hud-track > div, .lga-streak-pill.hot, .lga-score-pill.bump, .lga-combo-banner, .lga-float-pts {
+                animation: none !important;
+            }
+        }
         .lga-sb-actions { display: flex; gap: 10px; }
         .lga-rp-bubble {
             display: flex;
@@ -4307,6 +4741,12 @@
     <script src="data/lessonsN4_32.js"></script>
     <script src="data/lessonsN4_33.js"></script>
     <script src="data/lessonsN4_34.js"></script>
+    <script src="data/lessonsN4_35.js"></script>
+    <script src="data/lessonsN4_36.js"></script>
+    <script src="data/lessonsN4_37.js"></script>
+    <script src="data/lessonsN4_38.js"></script>
+    <script src="data/lessonsN4_39.js"></script>
+    <script src="data/lessonsN4_40.js"></script>
     <script src="lessonsEngine.js"></script>
     <script>
         // ===== DATA =====
